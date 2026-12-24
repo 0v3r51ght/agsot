@@ -79,7 +79,9 @@ export default function (pi: ExtensionAPI) {
         render(width: number): string[] {
           const cwd = cleanPath(ctx.sessionManager.getCwd());
           const branch = footerData.getGitBranch();
-          const path = branch ? `${cwd} (${branch})` : cwd;
+          const operation = ctx.sessionManager.getSessionName()?.trim();
+          const base = branch ? `${cwd} (${branch})` : cwd;
+          const path = operation ? `${operation}  ·  ${base}` : base;
           const modelName = ctx.model?.name || ctx.model?.id || "no model";
           const thinking = ctx.model?.reasoning ? ` · thinking ${ctx.thinkingLevel || "off"}` : "";
           const modelLabel = `${modelName}${thinking}`;

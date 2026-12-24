@@ -7,6 +7,8 @@ All notable changes to A.G.S.O.T are documented here.
 ### Added
 
 - A.G.S.O.T terminal harness with branded header, title, theme, and plain-language footer.
+- Session titles derived from the first user prompt; `/resume`, `/remove`, and the footer show operation names instead of UUIDs.
+- Dynamic `/v1/models` discovery for custom providers; `/model` exposes every chat model from a configured key, with per-model thinking levels.
 - Six platoons: Tactical, Scout, SpecOps, BlackOps, Oversight, Citadel.
 - 35 skills, 6 specialist agents, and the `agsot_platoons` registry tool.
 - `subagent` tool with single, parallel, and chain modes.

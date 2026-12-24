@@ -52,6 +52,8 @@ A.G.S.O.T is not a demonstration, a mock-up, or a report generator. It is a work
 - **Keep the operation moving** with specialist subagents, persistent memory, browser automation, documentation lookup, web search, and a structured evidence store.
 - **Bring the arsenal**: HexStrike AI with 150+ tools, plus a pre-installed recon pack (`nmap`, `masscan`, `sqlmap`, `gobuster`, `dirb`) that works out of the box.
 - **Run unrestricted**: the default profile has full tool access, shell execution, subagents, MCP servers, and no approval prompts between you and the work.
+- **Keep operations readable**: sessions name themselves from your first prompt, so `/resume` and `/remove` show real operation titles instead of UUID filenames.
+- **See every model**: connected providers are queried live through `/v1/models`, so `/model` exposes the full text-model lineup instead of one hard-coded entry.
 
 Platoons are how A.G.S.O.T organizes agents, skills, tools, and MCP servers. The model is the commander: it calls the `agsot_platoons` registry, identifies the right platoon, then does the work or dispatches the matching specialist.
 
@@ -170,6 +172,8 @@ A.G.S.O.T ships with a provider catalog that includes **Agnes** and **Refuseless
 | Agnes | `https://apihub.agnes-ai.com/v1` | Default provider; OpenAI-compatible |
 | Refuseless | `https://api.refuseless.com/v1` | OpenAI-compatible; abliterated and standard model lineup |
 | Others | via `/connect` | Anthropic, OpenAI, OpenRouter, Amazon Bedrock, Azure, and more |
+
+Custom providers are discovered dynamically. A.G.S.O.T calls the provider's `/v1/models` endpoint with the configured key, merges the live catalog with the built-in fallback, and exposes every chat model in `/model`. Image, video, embedding, and audio models are filtered out of the chat selector. Thinking levels are mapped per model, so unsupported levels are hidden.
 
 Set `AGNES_API_KEY` or `REFUSELESS_API_KEY` in the environment if you prefer environment-based credentials. `/connect` is still the recommended path because it writes the key to the protected A.G.S.O.T auth store.
 

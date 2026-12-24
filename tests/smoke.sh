@@ -35,6 +35,9 @@ check "LICENSE is CC BY 4.0" "grep -q 'Attribution 4.0 International' '$ROOT/LIC
 check "HexStrike MCP configured" "grep -q 'agsot-hexstrike-mcp' '$ROOT/config/mcp.json'"
 check "HexStrike documented" "grep -qi 'HexStrike' '$ROOT/README.md'"
 check "tool pack script" "[ -x '$ROOT/scripts/install-tools.sh' ]"
+check "dynamic model discovery extension" "grep -q 'refreshModels' '$ROOT/config/extensions/agsot-models.ts'"
+check "session auto-naming" "grep -q 'before_agent_start' '$ROOT/config/extensions/agsot-session-commands.ts' && grep -q 'titleFrom' '$ROOT/config/extensions/agsot-session-commands.ts'"
+check "README documents live model discovery" "grep -q 'v1/models' '$ROOT/README.md' && grep -qi 'name themselves' '$ROOT/README.md'"
 
 echo
 echo "Result: $pass passed, $fail failed"

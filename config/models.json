@@ -15,11 +15,11 @@
           "reasoning": true,
           "thinkingLevelMap": {
             "off": "none",
-            "minimal": "low",
+            "minimal": null,
             "low": "low",
             "medium": "medium",
             "high": "high",
-            "xhigh": "high",
+            "xhigh": null,
             "max": "max"
           },
           "contextWindow": 524288,
