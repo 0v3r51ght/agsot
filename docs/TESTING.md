@@ -19,7 +19,7 @@ agsot doctor
 
 | Area | Test | Expected |
 |---|---|---|
-| Startup | launch `agsot` in a 120x44 terminal | banner, 6 extensions, 35 skills, Agnes default |
+| Startup | launch `agsot` in a 120x44 terminal | banner, 6 extensions, 35 skills, configured default model |
 | `/new` | run `/new` | new session message, context reset |
 | `/clear` | run `/clear` | visible transcript clears, session remains |
 | `/resume` | run `/resume` | previous sessions listed, selection resumes |
@@ -29,8 +29,8 @@ agsot doctor
 | `/Stop` | run `!sleep 30`, then `/Stop` | command cancelled, "all operations stopped" |
 | `/thinking` | select medium | footer shows thinking medium |
 | `/thinking none` | run command | thinking off |
-| `/model` | open selector | Agnes default, Refuseless available after key |
-| `/connect` | filter `refuseless` | provider listed as not configured |
+| `/model` | open selector | configured default and live provider models listed |
+| `/connect` | search for a provider | provider listed as not configured |
 | `/mcp` | open manager | 10 servers connected |
 | `/update` | run after release | source/runtime updated, config preserved |
 
@@ -48,7 +48,7 @@ agsot doctor
 Only explicitly authorized keys are used. The documented smoke test is:
 
 ```bash
-agsot --model agnes/agnes-2.5-flash -p "Reply with exactly: AGSOT-OK"
+agsot --model <provider>/<model-id> -p "Reply with exactly: AGSOT-OK"
 ```
 
 Verified result: `AGSOT-OK`.

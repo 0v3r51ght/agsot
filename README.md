@@ -160,22 +160,20 @@ Pick **Sign in with an API key**, choose a provider, and paste the key. The key 
 For a non-interactive check:
 
 ```bash
-agsot --model agnes/agnes-2.5-flash -p "Reply with exactly: AGSOT-OK"
+agsot --model <provider>/<model-id> -p "Reply with exactly: AGSOT-OK"
 ```
 
 ## Providers
 
-A.G.S.O.T ships with a provider catalog that includes **Agnes** and **Refuseless**, plus the providers supported by the runtime. Add or rotate keys at any time with `/connect`.
+A.G.S.O.T ships with a provider catalog and connects to any supported provider through `/connect`. Add or rotate keys at any time.
 
-| Provider | Base URL | Notes |
-|---|---|---|
-| Agnes | `https://apihub.agnes-ai.com/v1` | Default provider; OpenAI-compatible |
-| Refuseless | `https://api.refuseless.com/v1` | OpenAI-compatible; abliterated and standard model lineup |
-| Others | via `/connect` | Anthropic, OpenAI, OpenRouter, Amazon Bedrock, Azure, and more |
+| Provider | Notes |
+|---|---|
+| Any supported provider | Connect with `/connect`, including OpenAI-compatible APIs, Anthropic, OpenAI, OpenRouter, Amazon Bedrock, Azure, and more |
 
 Custom providers are discovered dynamically. A.G.S.O.T calls the provider's `/v1/models` endpoint with the configured key, merges the live catalog with the built-in fallback, and exposes every chat model in `/model`. Image, video, embedding, and audio models are filtered out of the chat selector. Thinking levels are mapped per model, so unsupported levels are hidden.
 
-Set `AGNES_API_KEY` or `REFUSELESS_API_KEY` in the environment if you prefer environment-based credentials. `/connect` is still the recommended path because it writes the key to the protected A.G.S.O.T auth store.
+`/connect` is the recommended path for credentials because it writes the key to the protected A.G.S.O.T auth store.
 
 **Never commit `auth.json`, `.env`, session files, evidence, or API keys.** The repository `.gitignore` excludes the common cases.
 
@@ -411,7 +409,7 @@ To keep your sessions and evidence, back up `~/.agsot/agent` first.
 │   ├── skills/             35 skills in six platoon folders
 │   ├── AGENTS.md           operating posture and orchestration loop
 │   ├── mcp.json            ten MCP servers
-│   ├── models.json         Agnes, Refuseless, and provider catalog
+│   ├── models.json         provider catalog and fallbacks
 │   ├── settings.json       defaults and UI settings
 │   └── theme.json          A.G.S.O.T theme
 ├── docs/                   install, commands, architecture, testing, screenshots

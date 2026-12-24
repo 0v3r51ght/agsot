@@ -79,7 +79,7 @@ key is written to `~/.agsot/agent/auth.json` with mode `600`.
 For a non-interactive check:
 
 ```bash
-agsot --model agnes/agnes-2.5-flash -p "Reply with exactly: AGSOT-OK"
+agsot --model <provider>/<model-id> -p "Reply with exactly: AGSOT-OK"
 ```
 
 ## PATH

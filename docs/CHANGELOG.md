@@ -22,7 +22,7 @@ All notable changes to A.G.S.O.T are documented here.
   `/update`.
 - CLI commands: `agsot`, `status`, `restart`, `doctor`, `kill`, `uninstall`,
   `update`.
-- Agnes and Refuseless provider catalog entries.
+- Custom provider catalog entries with live model discovery.
 - One-line and manual installers, last-good checkpoints, and doctor restore.
 - Evidence-first operating posture with Oversight and Citadel review.
 

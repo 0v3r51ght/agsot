@@ -40,7 +40,7 @@ blocked before they can reach the model.
 
 ```bash
 agsot -p "Map the services on 10.10.10.5 and write an evidence-backed summary"
-agsot --model agnes/agnes-2.5-flash -p "Reply with exactly: OK"
+agsot --model <provider>/<model-id> -p "Reply with exactly: OK"
 agsot --mode json -p "..." > result.json
 ```
 
