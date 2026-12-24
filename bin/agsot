@@ -13,7 +13,7 @@ find_node() {
 
 cmd="${1:-}"
 case "$cmd" in
-  status|doctor|restart|kill|uninstall|update)
+  status|doctor|restart|kill|uninstall|update|hexstrike)
     shift || true
     exec "$AGSOT_HOME/bin/agsot-$cmd" "$@"
     ;;
@@ -35,8 +35,9 @@ Usage:
   agsot kill            Stop AGSOT and all background processes
   agsot uninstall       Remove AGSOT from this machine
   agsot update          Update AGSOT from the repository
+  agsot hexstrike       Start, stop, restart, or check HexStrike
 
-All other arguments are passed to the Pi agent runtime.
+All other arguments are passed to the A.G.S.O.T runtime.
 HELP
       exit 0
     fi

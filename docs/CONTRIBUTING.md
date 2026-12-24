@@ -41,9 +41,9 @@ HOME=/tmp/agsot-contrib AGSOT_HOME=/tmp/agsot-contrib/.agsot AGSOT_BIN_DIR=/tmp/
 - Include exact commands and output for verification.
 - Update `docs/CHANGELOG.md`.
 - Do not bump `VERSION` in a feature PR; releases are cut by the maintainer.
-- State that your contribution is your own work and licensed under AGSOT-1.0.
+- State that your contribution is your own work and licensed under CC BY 4.0.
 
 ## Attribution
 
 By contributing, you agree that your contribution may be distributed under the
-A.G.S.O.T Attribution License and that credit to 0v3r51ght is preserved.
+Creative Commons Attribution 4.0 International license (CC BY 4.0), and that credit to 0v3r51ght is preserved.

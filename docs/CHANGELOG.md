@@ -11,8 +11,10 @@ All notable changes to A.G.S.O.T are documented here.
 - 35 skills, 6 specialist agents, and the `agsot_platoons` registry tool.
 - `subagent` tool with single, parallel, and chain modes.
 - `agsot_evidence` and `agsot_crypto` tools.
-- Nine pre-configured MCP servers: memory, sequential-thinking, filesystem,
-  sqlite, playwright, context7, fetch, time, duckduckgo-search.
+- Ten pre-configured MCP servers: memory, sequential-thinking, filesystem,
+  sqlite, playwright, context7, fetch, time, duckduckgo-search, and HexStrike AI
+  (150+ tools, bound to 127.0.0.1:8888).
+- Pre-installed recon pack: nmap, masscan, sqlmap, gobuster, dirb.
 - Exact twelve-command interface: `/new`, `/clear`, `/resume`, `/remove`,
   `/compact`, `/Stop`, `/thinking`, `/model`, `/connect`, `/mcp`, `/purge`,
   `/update`.

@@ -31,7 +31,10 @@ check "last-good checkpoint in installer" "grep -q 'last-good.tar.gz' '$ROOT/ins
 check "last-good restore in doctor" "grep -q 'restoring last-good checkpoint' '$ROOT/bin/agsot-doctor'"
 check "README has Citadel Research" "grep -q 'Citadel Research' '$ROOT/README.md'"
 check "README has no runtime-project mention" "! grep -qi 'pi agent' '$ROOT/README.md'"
-check "LICENSE has attribution clause" "grep -q 'DERIVATIVE NOTICE' '$ROOT/LICENSE'"
+check "LICENSE is CC BY 4.0" "grep -q 'Attribution 4.0 International' '$ROOT/LICENSE'"
+check "HexStrike MCP configured" "grep -q 'agsot-hexstrike-mcp' '$ROOT/config/mcp.json'"
+check "HexStrike documented" "grep -qi 'HexStrike' '$ROOT/README.md'"
+check "tool pack script" "[ -x '$ROOT/scripts/install-tools.sh' ]"
 
 echo
 echo "Result: $pass passed, $fail failed"

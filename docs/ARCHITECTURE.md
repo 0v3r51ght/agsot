@@ -18,7 +18,7 @@ work benefits from isolated context, and audits the result before reporting.
 | Tactical | Scout | SpecOps | BlackOps | Oversight | Citadel|
 +-----------------------------------------------------------+
 | Tools and integrations                                    |
-| subagent | evidence | crypto | platoons | 9 MCP servers    |
+| subagent | evidence | crypto | platoons | 10 MCP servers    |
 +-----------------------------------------------------------+
 | Runtime                                                   |
 | config, sessions, model catalog, provider auth            |

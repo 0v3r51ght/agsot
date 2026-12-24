@@ -24,7 +24,8 @@ fi
 if [ "$KEEP" = 1 ] && [ -d "$AGSOT_HOME/agent" ]; then
   backup="$HOME/agsot-config-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
   tar -czf "$backup" -C "$AGSOT_HOME" agent 2>/dev/null || true
-  echo "Config backup: $backup"
+  chmod 600 "$backup" 2>/dev/null || true
+echo "Config backup: $backup"
 fi
 if [ -L "$AGSOT_BIN_DIR/agsot" ] || [ -f "$AGSOT_BIN_DIR/agsot" ]; then
   rm -f "$AGSOT_BIN_DIR/agsot"

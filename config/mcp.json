@@ -92,6 +92,12 @@
         "PYTHONPATH": "",
         "VIRTUAL_ENV": ""
       }
+    },
+    "hexstrike": {
+      "command": "@AGSOT_HOME@/bin/agsot-hexstrike-mcp",
+      "exposure": "codemode",
+      "timeout": 600,
+      "description": "HexStrike AI: 150+ offensive-security tools and an intelligent decision engine for recon, web, network, binary, cloud, and CTF operations. Local server on 127.0.0.1:8888, started on demand."
     }
   }
 }

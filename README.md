@@ -11,7 +11,7 @@
 Made by **0v3r51ght**
 
 [![Version](https://img.shields.io/badge/version-1.0.0-4ade80?style=flat-square)](CHANGELOG.md)
-[![License](https://img.shields.io/badge/license-AGSOT--1.0-60a5fa?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-CC%20BY%204.0-60a5fa?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-111827?style=flat-square)](#requirements)
 
 </div>
@@ -52,22 +52,33 @@ A.G.S.O.T is not a demonstration, a mock-up, or a report generator. It is a work
 - **Audit every claim** against real command output, files, hashes, and timestamps.
 - **Protect the operator** with OPSEC review, secure communications, cleanup, and defensive monitoring.
 - **Keep the operation moving** with specialist subagents, persistent memory, browser automation, documentation lookup, web search, and a structured evidence store.
+- **Bring the arsenal**: HexStrike AI with 150+ tools, plus a pre-installed recon pack (`nmap`, `masscan`, `sqlmap`, `gobuster`, `dirb`) that works out of the box.
+- **Run unrestricted**: the default profile has full tool access, shell execution, subagents, MCP servers, and no approval prompts between you and the work.
 
 Platoons are how A.G.S.O.T organizes agents, skills, tools, and MCP servers. The model is the commander: it calls the `agsot_platoons` registry, identifies the right platoon, then does the work or dispatches the matching specialist.
 
 ## Screenshots
 
-**Startup - live skills, agents, and extensions**
+<p align="center">
+  <img src="docs/screenshots/startup.png" alt="A.G.S.O.T startup screen" width="920">
+  <br>
+  <sub><b>Startup</b> - skills, agents, tools, and the plain-language footer.</sub>
+</p>
 
-![A.G.S.O.T startup](docs/screenshots/startup.png)
-
-**MCP control - nine servers connected**
-
-![A.G.S.O.T MCP servers](docs/screenshots/mcp.png)
-
-**Model selector - connect any supported provider**
-
-![A.G.S.O.T model selector](docs/screenshots/model.png)
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/mcp.png" alt="A.G.S.O.T MCP control panel" width="440">
+      <br>
+      <sub><b>MCP control</b> - ten servers, including HexStrike.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/thinking.png" alt="A.G.S.O.T reasoning control" width="440">
+      <br>
+      <sub><b>Reasoning control</b> - pick the effort that fits the task.</sub>
+    </td>
+  </tr>
+</table>
 
 The footer uses plain language: **Context**, **Spent**, and **Tokens**. No cryptic token glyphs.
 
@@ -113,6 +124,15 @@ Skip MCP package installation:
 ```bash
 ./install.sh --no-mcp
 ```
+
+Skip HexStrike or the recon tool pack:
+
+```bash
+./install.sh --no-hexstrike
+./install.sh --no-tools
+```
+
+The installer sets up HexStrike in an isolated Python 3.12 environment, binds it to `127.0.0.1:8888`, and starts it on demand. The recon tool pack adds `nmap`, `masscan`, `sqlmap`, `gobuster`, and `dirb` under `~/.local/opt/pkgroot` without touching system packages.
 
 ### Requirements
 
@@ -228,7 +248,7 @@ Standard tools: `read`, `bash`, `edit`, `write`, `grep`, `find`, `ls`, plus code
 
 ## MCP servers
 
-Nine servers are pre-configured and installed by the installer.
+Ten servers are pre-configured and installed by the installer.
 
 | Server | Exposure | What it gives A.G.S.O.T |
 |---|---|---|
@@ -241,6 +261,7 @@ Nine servers are pre-configured and installed by the installer.
 | `fetch` | codemode | URL fetch and HTML-to-text |
 | `time` | codemode | Time and timezone operations for timelines |
 | `duckduckgo-search` | codemode | Keyless web search for CVEs, writeups, and OSINT |
+| `hexstrike` | codemode | HexStrike AI: 150+ offensive security tools for recon, web, exploitation, forensics, and more. Binds to `127.0.0.1:8888`. |
 
 Check them at any time:
 
@@ -273,7 +294,7 @@ agsot
   |
   +-- 35 skills
   +-- 6 specialist agents
-  +-- 9 MCP servers
+  +-- 10 MCP servers
   +-- evidence + crypto + subagent + platoon tools
 ```
 
@@ -381,7 +402,7 @@ To keep your sessions and evidence, back up `~/.agsot/agent` first.
 │   ├── extensions/         branding, commands, evidence, crypto, subagent, platoons
 │   ├── skills/             35 skills in six platoon folders
 │   ├── AGENTS.md           operating posture and orchestration loop
-│   ├── mcp.json            nine MCP servers
+│   ├── mcp.json            ten MCP servers
 │   ├── models.json         Agnes, Refuseless, and provider catalog
 │   ├── settings.json       defaults and UI settings
 │   └── theme.json          A.G.S.O.T theme
@@ -405,13 +426,13 @@ With gratitude to **Citadel Research** for lending resources, research, and oper
 
 ## License
 
-A.G.S.O.T is released under the **A.G.S.O.T Attribution License 1.0**. You may use, modify, and redistribute it, including commercially, provided that:
+A.G.S.O.T is released under the **Creative Commons Attribution 4.0 International license (CC BY 4.0)**. You may use, modify, and redistribute it, including commercially, provided that:
 
 1. Credit to **0v3r51ght** is preserved.
 2. Any fork or derivative states prominently that it is derived from A.G.S.O.T by 0v3r51ght.
-3. The origin is not removed, obscured, or misrepresented.
+3. A link to the license is included and any changes are indicated.
 
-See [LICENSE](LICENSE) for the full terms.
+Full legal code: [LICENSE](LICENSE) · [creativecommons.org/licenses/by/4.0](https://creativecommons.org/licenses/by/4.0/).
 
 ---
 

@@ -2,7 +2,7 @@
 # A.G.S.O.T installer - Made by 0v3r51ght
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/0v3r51ght/agsot/main/install.sh | bash
-#   ./install.sh [--update] [--no-mcp]
+#   ./install.sh [--update] [--no-mcp] [--no-hexstrike] [--no-tools]
 set -euo pipefail
 
 AGSOT_HOME="${AGSOT_HOME:-$HOME/.agsot}"
@@ -11,11 +11,15 @@ REPO_URL="${AGSOT_REPO_URL:-https://github.com/0v3r51ght/agsot.git}"
 NODE_VERSION="22.23.5"
 UPDATE=0
 INSTALL_MCP=1
+INSTALL_HEXSTRIKE=1
+INSTALL_TOOLS=1
 for arg in "$@"; do
   case "$arg" in
     --update) UPDATE=1;;
-    --no-mcp) INSTALL_MCP=0;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0;;
+    --no-mcp) INSTALL_MCP=0; INSTALL_HEXSTRIKE=0;;
+    --no-hexstrike) INSTALL_HEXSTRIKE=0;;
+    --no-tools) INSTALL_TOOLS=0;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0;;
     *) echo "Unknown option: $arg" >&2; exit 2;;
   esac
 done
@@ -85,31 +89,32 @@ if [ "$src" != "$AGSOT_HOME/src" ]; then
   say "Installing AGSOT source to $AGSOT_HOME/src"
   mkdir -p "$AGSOT_HOME/src"
   (cd "$src" && tar --exclude=.git --exclude=node_modules -cf - .) | (cd "$AGSOT_HOME/src" && tar -xf -)
-  if [ -d "$src/.git" ] && [ ! -d "$AGSOT_HOME/src/.git" ]; then
-    git clone --depth 1 "$REPO_URL" "$AGSOT_HOME/src-git" >/dev/null 2>&1 && \
-      (cd "$AGSOT_HOME/src-git" && tar --exclude=.git -cf - .) | (cd "$AGSOT_HOME/src" && tar -xf -) && rm -rf "$AGSOT_HOME/src-git" || true
-  fi
 fi
 [ -n "$tmp_clone" ] && rm -rf "$tmp_clone"
 
 # ---- runtime ----------------------------------------------------------------
-say "Installing Pi 1.8.0 runtime (pinned)..."
+say "Installing A.G.S.O.T runtime (pinned)..."
 mkdir -p "$AGSOT_HOME/runtime"
 ( cd "$AGSOT_HOME/runtime" && PATH="$NODE_DIR:$PATH" "$NPM" install --no-audit --no-fund --loglevel=error @earendil-works/pi-coding-agent@1.8.0 )
 say "Patching runtime with AGSOT branding and command set..."
 AGSOT_HOME="$AGSOT_HOME" "$NODE_BIN" "$AGSOT_HOME/src/scripts/patch-runtime.mjs" "$AGSOT_HOME/runtime/node_modules/@earendil-works/pi-coding-agent"
 
 # ---- MCP servers ------------------------------------------------------------
-if [ "$INSTALL_MCP" = 1 ]; then
-  # uvx powers the fetch/time/search MCP servers. Bootstrap it when absent.
-  if ! command -v uvx >/dev/null 2>&1; then
-    say "Installing uv (needed by fetch, time, and search MCP servers)..."
-    if curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$HOME/.local/bin" sh >/dev/null 2>&1; then
-      export PATH="$HOME/.local/bin:$PATH"
-    else
-      warn "uv install failed; fetch/time/search MCP servers will be unavailable until uv is installed."
-    fi
+ensure_uv() {
+  if command -v uv >/dev/null 2>&1; then UV_BIN="$(command -v uv)"; return 0; fi
+  if [ -x "$HOME/.local/bin/uv" ]; then UV_BIN="$HOME/.local/bin/uv"; export PATH="$HOME/.local/bin:$PATH"; return 0; fi
+  say "Installing uv (needed by MCP servers and HexStrike)..."
+  if curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$HOME/.local/bin" sh >/dev/null 2>&1; then
+    export PATH="$HOME/.local/bin:$PATH"
+    UV_BIN="$HOME/.local/bin/uv"
+    return 0
   fi
+  warn "uv install failed."
+  return 1
+}
+
+if [ "$INSTALL_MCP" = 1 ]; then
+  ensure_uv || warn "fetch/time/search MCP servers will be unavailable until uv is installed."
   say "Installing pre-configured MCP servers..."
   mkdir -p "$AGSOT_HOME/mcp"
   ( cd "$AGSOT_HOME/mcp" && PATH="$NODE_DIR:$PATH" "$NPM" install --no-audit --no-fund --loglevel=error \
@@ -119,6 +124,42 @@ if [ "$INSTALL_MCP" = 1 ]; then
       mcp-server-sqlite-npx@0.8.0 \
       @playwright/mcp@0.0.88 \
       @upstash/context7-mcp@4.9.19 ) || warn "Some MCP packages failed to install; AGSOT will still start."
+fi
+
+# ---- HexStrike AI MCP --------------------------------------------------------
+if [ "$INSTALL_HEXSTRIKE" = 1 ]; then
+  HEXSTRIKE_COMMIT="d689933ff579d839c676c82b231f8e98326c5f04"
+  HS="$AGSOT_HOME/hexstrike"
+  if ensure_uv; then
+    if [ ! -f "$HS/hexstrike_server.py" ]; then
+      say "Installing HexStrike AI..."
+      mkdir -p "$HS"
+      if git clone https://github.com/0x4m4/hexstrike-ai.git "$HS" >/dev/null 2>&1; then
+        git -C "$HS" checkout -q "$HEXSTRIKE_COMMIT" 2>/dev/null || true
+      else
+        warn "HexStrike clone failed; continuing without it."
+      fi
+    fi
+    if [ -f "$HS/hexstrike_server.py" ]; then
+      if ! grep -q 'app.run(host=API_HOST' "$HS/hexstrike_server.py"; then
+        sed -i 's/app.run(host="0.0.0.0"/app.run(host=API_HOST/' "$HS/hexstrike_server.py" 2>/dev/null || true
+      fi
+      if [ ! -x "$HS/hexstrike-env/bin/python" ]; then
+        "$UV_BIN" venv "$HS/hexstrike-env" --python 3.12 >/dev/null 2>&1 || warn "HexStrike Python 3.12 environment failed."
+      fi
+      if [ -x "$HS/hexstrike-env/bin/python" ]; then
+        "$UV_BIN" pip install --python "$HS/hexstrike-env/bin/python" -r "$HS/requirements.txt" >/dev/null 2>&1 || warn "HexStrike dependencies failed to install."
+        say "HexStrike installed (127.0.0.1:8888, on demand)."
+      fi
+    fi
+  else
+    warn "HexStrike skipped because uv is unavailable."
+  fi
+fi
+
+# ---- recon tool pack ---------------------------------------------------------
+if [ "$INSTALL_TOOLS" = 1 ] && [ -x "$AGSOT_HOME/src/scripts/install-tools.sh" ]; then
+  AGSOT_HOME="$AGSOT_HOME" bash "$AGSOT_HOME/src/scripts/install-tools.sh" || warn "Recon tool pack skipped; install nmap/sqlmap/gobuster separately."
 fi
 
 # ---- config -----------------------------------------------------------------
@@ -175,6 +216,7 @@ for (const [name,s] of Object.entries(j.mcpServers||{})) {
   if (s.command && s.command.startsWith('@AGSOT_MCP@')) {
     s.command=s.command.replace('@AGSOT_MCP@', path.join(home,'mcp','node_modules','.bin'));
   }
+  if (s.command) s.command=s.command.replaceAll('@AGSOT_HOME@', home);
   if (Array.isArray(s.args)) s.args=s.args.map(a=>String(a).replaceAll('@AGSOT_HOME@',home).replaceAll('@HOME@',process.env.HOME));
   if (s.env) for (const k of Object.keys(s.env)) s.env[k]=String(s.env[k]).replaceAll('@AGSOT_HOME@',home).replaceAll('@HOME@',process.env.HOME);
 }

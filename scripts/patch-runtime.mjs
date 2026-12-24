@@ -205,6 +205,27 @@ if (fs.existsSync(tuiAutocompleteFile)) {
   write(tuiAutocompleteFile, ac);
 }
 
+// ---- hide AGSOT implementation extensions from startup listing ---------------
+const startupChunk = path.join(dist, "bundle", "chunks", "chunk-F5RK6SS3.js");
+if (fs.existsSync(startupChunk)) {
+  let sc = read(startupChunk);
+  sc = sc.replaceAll(
+    "extensions.filter(extension=>!extension.hidden)",
+    'extensions.filter(extension=>!extension.hidden&&!extension.path.includes("/extensions/agsot-"))'
+  );
+  write(startupChunk, sc);
+}
+
+// Hide AGSOT implementation extensions from the non-bundled startup list too.
+let imExt = read(imFile);
+if (!imExt.includes("AGSOT_HIDE_EXTENSIONS")) {
+  imExt = imExt.replaceAll(
+    ".extensions.filter((extension) => !extension.hidden)",
+    '.extensions.filter((extension) => !extension.hidden && !extension.path.includes("/extensions/agsot-")) // AGSOT_HIDE_EXTENSIONS'
+  );
+  write(imFile, imExt);
+}
+
 // ---- CLI help branding ------------------------------------------------------
 const argsFile = path.join(dist, "cli", "args.js");
 let args = read(argsFile);

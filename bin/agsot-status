@@ -48,6 +48,11 @@ while read -r pid; do
 done < <(pgrep -f "$AGSOT_HOME/(runtime|src)/" 2>/dev/null | sort -u)
 if [ "$found" = 0 ]; then echo "  (not running)"; fi
 printf '\nSessions   %s\n' "$(find "$AGSOT_HOME/agent/sessions" -type f -name '*.jsonl' 2>/dev/null | wc -l | tr -d ' ')"
+if [ -x "$AGSOT_HOME/bin/agsot-hexstrike" ]; then
+  printf 'HexStrike  %s\n' "$("$AGSOT_HOME/bin/agsot-hexstrike" status 2>/dev/null | head -n1)"
+else
+  printf 'HexStrike  not installed\n'
+fi
 printf 'MCP        %s configured\n' "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("mcpServers",{})))' "$AGSOT_HOME/agent/mcp.json" 2>/dev/null || echo 0)"
 printf 'Disk       %s\n' "$(du -sh "$AGSOT_HOME" 2>/dev/null | awk '{print $1}')"
 printf 'Log        %s\n' "$AGSOT_HOME/state/agsot.log"

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# A.G.S.O.T HexStrike control. Made by 0v3r51ght.
+set -uo pipefail
+AGSOT_HOME="${AGSOT_HOME:-$HOME/.agsot}"
+export AGSOT_HOME
+[ -f "$AGSOT_HOME/config/env.sh" ] && . "$AGSOT_HOME/config/env.sh" >/dev/null 2>&1 || true
+HS="$AGSOT_HOME/hexstrike"
+PY="$HS/hexstrike-env/bin/python"
+PIDFILE="$AGSOT_HOME/state/hexstrike.pid"
+LOG="$AGSOT_HOME/state/hexstrike.log"
+URL="${HEXSTRIKE_URL:-http://127.0.0.1:8888}"
+health() { curl -fsS --max-time 2 "$URL/health" >/dev/null 2>&1; }
+cmd="${1:-status}"
+case "$cmd" in
+  start)
+    if health; then echo "HexStrike: running ($URL)"; exit 0; fi
+    mkdir -p "$AGSOT_HOME/state"
+    [ -x "$PY" ] && [ -f "$HS/hexstrike_server.py" ] || { echo "HexStrike: not installed. Run: agsot doctor"; exit 1; }
+    PYTHONPATH="" PYTHONNOUSERSITE=1 VIRTUAL_ENV="" PYTHONHOME="" HEXSTRIKE_HOST=127.0.0.1 HEXSTRIKE_PORT=8888 nohup "$PY" "$HS/hexstrike_server.py" >>"$LOG" 2>&1 &
+    echo $! >"$PIDFILE"
+    for _ in $(seq 1 60); do health && break; sleep 1; done
+    if health; then echo "HexStrike: started ($URL)"; else echo "HexStrike: failed. See $LOG"; exit 1; fi
+    ;;
+  stop)
+    pid=$(cat "$PIDFILE" 2>/dev/null || true)
+    [ -n "$pid" ] && kill "$pid" 2>/dev/null || true
+    pkill -f "$HS/hexstrike_server.py" 2>/dev/null || true
+    for _ in $(seq 1 10); do
+      pgrep -f "$HS/hexstrike_server.py" >/dev/null 2>&1 || break
+      sleep 0.3
+    done
+    pkill -9 -f "$HS/hexstrike_server.py" 2>/dev/null || true
+    rm -f "$PIDFILE"
+    echo "HexStrike: stopped"
+    ;;
+  restart)
+    "$0" stop >/dev/null 2>&1 || true
+    "$0" start
+    ;;
+  status)
+    if health; then
+      echo "HexStrike: running ($URL) · pid $(cat "$PIDFILE" 2>/dev/null || echo unknown)"
+    elif [ -x "$PY" ]; then
+      echo "HexStrike: installed, stopped ($URL)"
+    else
+      echo "HexStrike: not installed"
+    fi
+    ;;
+  *)
+    echo "Usage: agsot-hexstrike [start|stop|restart|status]"; exit 2
+    ;;
+esac

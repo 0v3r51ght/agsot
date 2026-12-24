@@ -65,6 +65,11 @@ check() {
   else
     note "provider credentials absent (run /connect after launch)"
   fi
+  if [ -x "$AGSOT_HOME/bin/agsot-hexstrike-mcp" ] && [ -x "$AGSOT_HOME/hexstrike/hexstrike-env/bin/python" ] && [ -f "$AGSOT_HOME/hexstrike/hexstrike_mcp.py" ]; then
+    ok "HexStrike bridge and runtime"
+  else
+    note "HexStrike not installed (run installer without --no-hexstrike)"
+  fi
   if "$AGSOT_HOME/bin/agsot" --help >/dev/null 2>&1; then
     ok "runtime smoke test"
   else
@@ -138,6 +143,14 @@ elif [ -f "$checkpoint" ]; then
   echo "  restored pre-repair checkpoint: $checkpoint"
 else
   echo "  no checkpoint available"
+fi
+# Re-check after restore: a restored last-good snapshot may already be healthy.
+fail=0; problems=()
+check
+if [ "$fail" = 0 ]; then
+  save_good
+  echo; echo "AGSOT restored from last-good checkpoint and is healthy."
+  exit 0
 fi
 echo "Remaining problems:"
 printf '  - %s\n' "${problems[@]}"

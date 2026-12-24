@@ -31,7 +31,7 @@ agsot doctor
 | `/thinking none` | run command | thinking off |
 | `/model` | open selector | Agnes default, Refuseless available after key |
 | `/connect` | filter `refuseless` | provider listed as not configured |
-| `/mcp` | open manager | 9 servers connected |
+| `/mcp` | open manager | 10 servers connected |
 | `/update` | run after release | source/runtime updated, config preserved |
 
 ## Tool checks

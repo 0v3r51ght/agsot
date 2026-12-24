@@ -26,7 +26,9 @@ cd agsot
 Useful options:
 
 ```bash
-./install.sh --no-mcp          # skip MCP package installation
+./install.sh --no-mcp          # skip MCP package installation (also skips HexStrike)
+./install.sh --no-hexstrike    # skip HexStrike AI
+./install.sh --no-tools        # skip the recon tool pack
 ./install.sh --update          # update an existing install
 ./install.sh --help            # show installer help
 ```
@@ -56,7 +58,7 @@ agsot status
 agsot doctor
 ```
 
-Expected: version `1.0.0`, Node `v22.23.5` or newer, runtime present, 9 MCP
+Expected: version `1.0.0`, Node `v22.23.5` or newer, runtime present, 10 MCP
 servers, and `AGSOT is healthy`.
 
 ## First run

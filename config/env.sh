@@ -22,6 +22,7 @@ fi
 # Common security tool locations.
 export PATH="$HOME/.local/opt/pkgroot/usr/bin:$HOME/.local/opt/pkgroot/usr/sbin:$HOME/go/bin:$HOME/.cargo/bin:$HOME/.venvs/tools/bin:$PATH"
 export NMAPDIR="${NMAPDIR:-$HOME/.local/opt/pkgroot/usr/share/nmap}"
+export LD_LIBRARY_PATH="$HOME/.local/opt/pkgroot/usr/lib/x86_64-linux-gnu:$HOME/.local/opt/pkgroot/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 # Optional provider keys. /connect writes to auth.json; env vars also work.
 : "${REFUSELESS_API_KEY:=}"
