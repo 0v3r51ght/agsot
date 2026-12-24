@@ -192,6 +192,18 @@ seed agents
 seed skills
 seed prompts
 seed themes
+# Updates replace AGSOT-managed agents, skills, and extensions, but preserve
+# user settings, credentials, models, MCP config, and sessions.
+if [ "$UPDATE" = 1 ]; then
+  mkdir -p "$AGSOT_HOME/agent/extensions" "$AGSOT_HOME/agent/agents" "$AGSOT_HOME/agent/skills"
+  cp -f "$AGSOT_HOME/src/config/extensions/"agsot-*.ts "$AGSOT_HOME/agent/extensions/" 2>/dev/null || true
+  if [ -d "$AGSOT_HOME/src/config/extensions/agsot-subagent" ]; then
+    rm -rf "$AGSOT_HOME/agent/extensions/agsot-subagent"
+    cp -R "$AGSOT_HOME/src/config/extensions/agsot-subagent" "$AGSOT_HOME/agent/extensions/"
+  fi
+  cp -f "$AGSOT_HOME/src/config/agents/"*.md "$AGSOT_HOME/agent/agents/" 2>/dev/null || true
+  cp -R "$AGSOT_HOME/src/config/skills/." "$AGSOT_HOME/agent/skills/" 2>/dev/null || true
+fi
 # Extensions import host-provided packages; expose the runtime's node_modules.
 ln -sfn "$AGSOT_HOME/runtime/node_modules" "$AGSOT_HOME/agent/node_modules" 2>/dev/null || true
 if [ -d "$AGSOT_HOME/src/config/themes" ]; then
