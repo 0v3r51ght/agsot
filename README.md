@@ -263,7 +263,13 @@ Ten servers are pre-configured and installed by the installer.
 | `duckduckgo-search` | codemode | Keyless web search for CVEs, writeups, and OSINT |
 | `hexstrike` | codemode | HexStrike AI: 150+ offensive security tools for recon, web, exploitation, forensics, and more. Binds to `127.0.0.1:8888`. |
 
-Check them at any time:
+HexStrike starts on demand, binds to `127.0.0.1:8888`, and exposes its tools through codemode so 150+ definitions do not flood the prompt. Check it directly:
+
+```bash
+agsot hexstrike status
+```
+
+Check every MCP server at any time:
 
 ```text
 /mcp

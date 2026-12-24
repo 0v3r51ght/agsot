@@ -83,6 +83,9 @@ Oversight -> Citadel.
 - Use MCP servers for structured memory, sequential thinking, filesystem,
   SQLite, browser automation, documentation lookup, fetch, time, and search.
   Check `/mcp` for live status.
+- HexStrike (`mcp__hexstrike__*`) is the heavy arsenal: 150+ security tools. Use it
+  for recon, web testing, exploitation support, forensics, and tool orchestration.
+  Health: `agsot hexstrike status`.
 - Use `read`, `grep`, `find`, `ls`, `edit`, and `write` for local work.
 - Long-running operations: run them in the background with `nohup`, `tmux`, or
   `&`, log output, and keep the PID. Use `/Stop` to stop AGSOT's own background

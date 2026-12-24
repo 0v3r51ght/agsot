@@ -40,6 +40,7 @@ agsot doctor
 - `subagent`: single, parallel, and chain modes; child failure preserves stderr.
 - `agsot_evidence`: created engagement directory, findings, timeline, hosts, and hashes.
 - `agsot_crypto`: hash, encode, and decode helpers.
+- HexStrike: `/mcp` shows 150 tools; model called `mcp__hexstrike__server_health` and confirmed nmap, nuclei, sqlmap, hydra, nikto, and masscan available. Health reported 34/127 tools installed and all 8 essential tools available.
 - Footer: `Context: X% of 524k`, `Spent: $0.000`, `Tokens: N in / M out`.
 
 ## Provider checks
