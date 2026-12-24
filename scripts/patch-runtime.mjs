@@ -150,6 +150,23 @@ if (!imV3.includes("AGSOT_PATCH_V3")) {
   write(imFile, imV3);
 }
 
+// ---- AGSOT onboarding wording ---------------------------------------------
+const bundleChunk = path.join(dist, "bundle", "chunks", "chunk-F5RK6SS3.js");
+if (fs.existsSync(bundleChunk)) {
+  let b = read(bundleChunk);
+  b = b.replaceAll(
+    "Pi can explain its own features and look up its docs. Ask it how to use or extend Pi.",
+    "A.G.S.O.T can explain its features and look up its docs. Ask it what you need."
+  );
+  write(bundleChunk, b);
+}
+let imOnboarding = read(imFile);
+imOnboarding = imOnboarding.replaceAll(
+  "Pi can explain its own features and look up its docs. Ask it how to use or extend Pi.",
+  "A.G.S.O.T can explain its features and look up its docs. Ask it what you need."
+);
+write(imFile, imOnboarding);
+
 // ---- user-facing leftovers -------------------------------------------------
 const modelSelectorFile = path.join(dist, "modes", "interactive", "components", "model-selector.js");
 let modelSelector = read(modelSelectorFile);
