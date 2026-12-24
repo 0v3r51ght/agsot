@@ -3,7 +3,7 @@ name: report-writing
 description: Use when turning an engagement into a clear technical or executive report with evidence, impact, and remediation.
 ---
 
-# Report Writing (5th Platoon)
+# Report Writing (5th Platoon — Oversight Unit)
 
 ## Structure
 1. Cover: engagement, client, dates, classification, author.

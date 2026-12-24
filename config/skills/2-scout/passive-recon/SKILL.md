@@ -3,7 +3,7 @@ name: passive-recon
 description: 'Use when mapping a target without touching it directly: WHOIS, DNS, certificate transparency, OSINT, archives, code leaks, and metadata.'
 ---
 
-# Passive Recon (2nd Platoon)
+# Passive Recon (2nd Platoon — Scout Unit)
 
 ## DNS and domains
 ```bash

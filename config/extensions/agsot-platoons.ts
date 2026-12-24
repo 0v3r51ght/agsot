@@ -15,7 +15,7 @@ import { Type } from "typebox";
 const PLATOONS = [
   {
     id: 1,
-    name: "1st Platoon - Tactical",
+    name: "1st Platoon — Tactical Unit",
     callsign: "Tactical",
     role: "Planning, scope, rules of engagement, attack strategy, success criteria.",
     agent: "tactical-planner",
@@ -24,7 +24,7 @@ const PLATOONS = [
   },
   {
     id: 2,
-    name: "2nd Platoon - Scout",
+    name: "2nd Platoon — Scout Unit",
     callsign: "Scout",
     role: "Passive/active reconnaissance, OSINT, enumeration, network and system mapping.",
     agent: "scout",
@@ -33,7 +33,7 @@ const PLATOONS = [
   },
   {
     id: 3,
-    name: "3rd Platoon - SpecOps",
+    name: "3rd Platoon — SpecOps Unit",
     callsign: "SpecOps",
     role: "Investigate Scout findings, validate vulnerabilities, focused penetration testing.",
     agent: "specops",
@@ -42,7 +42,7 @@ const PLATOONS = [
   },
   {
     id: 4,
-    name: "4th Platoon - BlackOps",
+    name: "4th Platoon — BlackOps Unit",
     callsign: "BlackOps",
     role: "Exploitation, privilege escalation, lateral movement, C2, payloads, credential access, exfiltration, crypto attacks.",
     agent: "blackops",
@@ -51,7 +51,7 @@ const PLATOONS = [
   },
   {
     id: 5,
-    name: "5th Platoon - Oversight",
+    name: "5th Platoon — Oversight Unit",
     callsign: "Oversight",
     role: "Verify facts, catch hallucinations, enforce evidence and scope, audit the report.",
     agent: "oversight",
@@ -60,7 +60,7 @@ const PLATOONS = [
   },
   {
     id: 6,
-    name: "6th Platoon - Citadel",
+    name: "6th Platoon — Citadel Unit",
     callsign: "Citadel",
     role: "Defend the operator, OPSEC, secure communications, cleanup, hardening, incident response.",
     agent: "citadel",

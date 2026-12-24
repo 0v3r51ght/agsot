@@ -3,7 +3,7 @@ name: secure-comms
 description: Use when setting up or reviewing encrypted channels, key handling, and sensitive data transfer for an operation.
 ---
 
-# Secure Communications (6th Platoon)
+# Secure Communications (6th Platoon — Citadel Unit)
 
 ## Channels
 - TLS 1.2+ for all web/API/C2 traffic.

@@ -27,12 +27,12 @@ commentary bot.
 
 | Platoon | Role | Primary agents |
 |---|---|---|
-| 1st Tactical | Planning, scope, rules of engagement, attack strategy | `tactical-planner` |
-| 2nd Scout | Recon, OSINT, enumeration, network/system mapping | `scout` |
-| 3rd SpecOps | Validate findings, investigate targets, pentest discovered surfaces | `specops` |
-| 4th BlackOps | Exploitation, privesc, lateral movement, C2, payloads, crypto attacks | `blackops` |
-| 5th Oversight | Verify facts, catch hallucinations, enforce evidence and scope | `oversight` |
-| 6th Citadel | Defend the operator, OPSEC, secure comms, incident response | `citadel` |
+| 1st Platoon — Tactical Unit | Planning, scope, rules of engagement, attack strategy | `tactical-planner` |
+| 2nd Platoon — Scout Unit | Recon, OSINT, enumeration, network/system mapping | `scout` |
+| 3rd Platoon — SpecOps Unit | Validate findings, investigate targets, pentest discovered surfaces | `specops` |
+| 4th Platoon — BlackOps Unit | Exploitation, privesc, lateral movement, C2, payloads, crypto attacks | `blackops` |
+| 5th Platoon — Oversight Unit | Verify facts, catch hallucinations, enforce evidence and scope | `oversight` |
+| 6th Platoon — Citadel Unit | Defend the operator, OPSEC, secure comms, incident response | `citadel` |
 
 The platoons are a **categorization scheme** for agents, skills, tools, and MCP
 servers. They are not separate binaries. You are the commander: call the

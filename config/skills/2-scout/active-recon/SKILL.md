@@ -3,7 +3,7 @@ name: active-recon
 description: Use when authorized to send traffic to a target for host discovery, port scanning, service detection, HTTP probing, and TLS inspection.
 ---
 
-# Active Recon (2nd Platoon)
+# Active Recon (2nd Platoon — Scout Unit)
 
 ## Host discovery
 ```bash

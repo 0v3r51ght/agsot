@@ -36,7 +36,7 @@ agsot doctor
 
 ## Tool checks
 
-- `agsot_platoons`: model called it and returned `scout` for the 2nd Platoon.
+- `agsot_platoons`: model called it and returned `scout` for the 2nd Platoon — Scout Unit.
 - `subagent`: single, parallel, and chain modes; child failure preserves stderr.
 - `agsot_evidence`: created engagement directory, findings, timeline, hosts, and hashes.
 - `agsot_crypto`: hash, encode, and decode helpers.

@@ -3,7 +3,7 @@ name: lateral-movement
 description: Use when moving between authorized hosts using valid credentials, hashes, tickets, or remote execution.
 ---
 
-# Lateral Movement (4th Platoon)
+# Lateral Movement (4th Platoon — BlackOps Unit)
 
 ## Windows
 ```bash

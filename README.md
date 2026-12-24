@@ -216,12 +216,12 @@ The model calls the **`agsot_platoons`** tool to read this registry, then routes
 
 | Platoon | Role | Agent | Representative skills |
 |---|---|---|---|
-| **1st Tactical** | Planning, scope, rules of engagement, attack strategy | `tactical-planner` | engagement-planning, rules-of-engagement, attack-strategy |
-| **2nd Scout** | Recon, OSINT, enumeration, network/system mapping | `scout` | passive-recon, active-recon, osint, network-mapping, ad-enumeration, cloud-recon |
-| **3rd SpecOps** | Validate Scout findings, investigate, focused pentesting | `specops` | web-app-pentest, api-security, network-pentest, vulnerability-validation, cloud-pentest, container-pentest, ad-attacks |
-| **4th BlackOps** | Exploitation, privesc, lateral movement, C2, payloads, credential access, exfiltration, crypto attacks | `blackops` | exploitation, payload-development, linux-privesc, windows-privesc, lateral-movement, c2, credential-access, data-exfiltration, crypto-attacks, binary-exploitation, reverse-engineering |
-| **5th Oversight** | Verify facts, catch hallucinations, enforce evidence and scope | `oversight` | finding-validation, evidence-integrity, report-writing |
-| **6th Citadel** | OPSEC, secure comms, cleanup, hardening, incident response | `citadel` | opsec, secure-comms, cleanup, defensive-monitoring, incident-response |
+| **1st Platoon — Tactical Unit** | Planning, scope, rules of engagement, attack strategy | `tactical-planner` | engagement-planning, rules-of-engagement, attack-strategy |
+| **2nd Platoon — Scout Unit** | Recon, OSINT, enumeration, network/system mapping | `scout` | passive-recon, active-recon, osint, network-mapping, ad-enumeration, cloud-recon |
+| **3rd Platoon — SpecOps Unit** | Validate Scout findings, investigate, focused pentesting | `specops` | web-app-pentest, api-security, network-pentest, vulnerability-validation, cloud-pentest, container-pentest, ad-attacks |
+| **4th Platoon — BlackOps Unit** | Exploitation, privesc, lateral movement, C2, payloads, credential access, exfiltration, crypto attacks | `blackops` | exploitation, payload-development, linux-privesc, windows-privesc, lateral-movement, c2, credential-access, data-exfiltration, crypto-attacks, binary-exploitation, reverse-engineering |
+| **5th Platoon — Oversight Unit** | Verify facts, catch hallucinations, enforce evidence and scope | `oversight` | finding-validation, evidence-integrity, report-writing |
+| **6th Platoon — Citadel Unit** | OPSEC, secure comms, cleanup, hardening, incident response | `citadel` | opsec, secure-comms, cleanup, defensive-monitoring, incident-response |
 
 Default engagement flow:
 

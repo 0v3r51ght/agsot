@@ -3,7 +3,7 @@ name: opsec
 description: Use throughout an operation to protect the operator, infrastructure, credentials, and evidence from exposure or attribution.
 ---
 
-# OPSEC (6th Platoon)
+# OPSEC (6th Platoon — Citadel Unit)
 
 ## Operator
 - Use authorized infrastructure, not your home IP, for active testing.

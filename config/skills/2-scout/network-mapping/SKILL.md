@@ -3,7 +3,7 @@ name: network-mapping
 description: Use when you need a graph of hosts, routes, services, shares, and trust relationships across a network.
 ---
 
-# Network Mapping (2nd Platoon)
+# Network Mapping (2nd Platoon — Scout Unit)
 
 ## Reachability
 ```bash

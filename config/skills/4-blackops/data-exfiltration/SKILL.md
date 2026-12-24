@@ -3,7 +3,7 @@ name: data-exfiltration
 description: Use when proving data access and exfiltration impact within an authorized engagement, using the minimum data necessary.
 ---
 
-# Data Exfiltration (4th Platoon)
+# Data Exfiltration (4th Platoon — BlackOps Unit)
 
 ## Prove access, not theft
 - List directory metadata or read one record.

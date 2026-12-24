@@ -3,7 +3,7 @@ name: ad-attacks
 description: 'Use when validating Active Directory attack paths: Kerberos abuse, ACLs, delegation, ADCS, GPO, and credential exposure.'
 ---
 
-# AD Attacks Validation (3rd Platoon)
+# AD Attacks Validation (3rd Platoon — SpecOps Unit)
 
 ## Enumerate paths
 ```bash

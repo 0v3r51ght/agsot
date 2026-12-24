@@ -3,7 +3,7 @@ name: crypto-attacks
 description: Use when analyzing or attacking cryptographic implementations, hashes, tokens, JWT, TLS, keys, and wallet material in an authorized engagement.
 ---
 
-# Crypto Attacks (4th Platoon)
+# Crypto Attacks (4th Platoon — BlackOps Unit)
 
 ## Identify
 - Hash length/charset, bcrypt/argon2 prefixes, JWT structure.

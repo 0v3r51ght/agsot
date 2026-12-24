@@ -3,7 +3,7 @@ name: cleanup
 description: Use at the end of an operation to remove implants, restore changes, close listeners, and leave the target in its original state.
 ---
 
-# Cleanup (6th Platoon)
+# Cleanup (6th Platoon — Citadel Unit)
 
 ## Inventory
 List everything you created: files, users, services, scheduled tasks, registry

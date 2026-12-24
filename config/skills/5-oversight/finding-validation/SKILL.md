@@ -3,7 +3,7 @@ name: finding-validation
 description: Use before delivering any finding to verify that it is real, reproducible, in scope, and rated honestly.
 ---
 
-# Finding Validation (5th Platoon)
+# Finding Validation (5th Platoon — Oversight Unit)
 
 For every finding, answer:
 

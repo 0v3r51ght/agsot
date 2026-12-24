@@ -3,7 +3,7 @@ name: reverse-engineering
 description: Use when analyzing binaries, firmware, mobile apps, or obfuscated code to understand behavior and find vulnerabilities.
 ---
 
-# Reverse Engineering (4th Platoon)
+# Reverse Engineering (4th Platoon — BlackOps Unit)
 
 ## Triage
 ```bash

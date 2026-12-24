@@ -3,7 +3,7 @@ name: incident-response
 description: Use when the operator encounters a real compromise, safety issue, or unintended impact during an operation.
 ---
 
-# Incident Response (6th Platoon)
+# Incident Response (6th Platoon — Citadel Unit)
 
 ## Stop
 - Stop offensive actions.

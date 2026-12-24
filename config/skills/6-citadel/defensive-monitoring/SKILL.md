@@ -3,7 +3,7 @@ name: defensive-monitoring
 description: Use to understand what defenders see and to build detection rules, telemetry, and blue-team feedback from an operation.
 ---
 
-# Defensive Monitoring (6th Platoon)
+# Defensive Monitoring (6th Platoon — Citadel Unit)
 
 ## Telemetry
 - EDR process/network events, Sysmon, auditd, PowerShell logs.

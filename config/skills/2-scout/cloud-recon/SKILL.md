@@ -3,7 +3,7 @@ name: cloud-recon
 description: Use when enumerating AWS, Azure, or GCP exposure from outside or with low-privilege credentials.
 ---
 
-# Cloud Recon (2nd Platoon)
+# Cloud Recon (2nd Platoon — Scout Unit)
 
 ## Public footprint
 - S3/GCS/Azure blob naming: `company-{dev,prod,backup,logs}`.

@@ -3,7 +3,7 @@ name: ad-enumeration
 description: Use when enumerating Active Directory users, groups, computers, trusts, shares, and attack paths with or without credentials.
 ---
 
-# AD Enumeration (2nd Platoon)
+# AD Enumeration (2nd Platoon — Scout Unit)
 
 ## Unauthenticated
 ```bash

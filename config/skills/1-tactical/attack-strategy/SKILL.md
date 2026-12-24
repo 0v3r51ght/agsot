@@ -3,7 +3,7 @@ name: attack-strategy
 description: Use when choosing an attack path from recon and validated findings, including kill-chain mapping, prioritization, and fallback plans.
 ---
 
-# Attack Strategy (1st Platoon)
+# Attack Strategy (1st Platoon — Tactical Unit)
 
 ## Inputs
 Scout asset map, SpecOps validated findings, Citadel OPSEC constraints, objective.

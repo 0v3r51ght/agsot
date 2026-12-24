@@ -3,7 +3,7 @@ name: api-security
 description: Use when testing REST, GraphQL, gRPC, or WebSocket APIs for broken object authorization, injection, rate limits, and data exposure.
 ---
 
-# API Security (3rd Platoon)
+# API Security (3rd Platoon — SpecOps Unit)
 
 ## Discover
 - OpenAPI/Swagger: `/swagger.json`, `/openapi.json`, `/api-docs`.

@@ -3,7 +3,7 @@ name: rules-of-engagement
 description: Use when an operation needs boundaries for allowed techniques, noise, data handling, safety, and escalation before offensive actions begin.
 ---
 
-# Rules of Engagement (1st Platoon)
+# Rules of Engagement (1st Platoon — Tactical Unit)
 
 ## Define
 - **Allowed** techniques: recon, vuln scanning, exploitation, privesc, lateral, C2, exfil.

@@ -3,7 +3,7 @@ name: evidence-integrity
 description: Use when collecting, storing, hashing, or presenting operation evidence so findings remain reproducible and tamper-evident.
 ---
 
-# Evidence Integrity (5th Platoon)
+# Evidence Integrity (5th Platoon — Oversight Unit)
 
 ## Layout
 ```

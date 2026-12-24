@@ -14,7 +14,6 @@ function header(theme: Theme): string[] {
   const d = (s: string) => theme.fg("dim", s);
   const version = process.env.AGSOT_VERSION ?? "1.0.0";
   return [
-    "",
     a("  █████╗  ██████╗ ███████╗ ██████╗ ████████╗"),
     a(" ██╔══██╗██╔════╝ ██╔════╝██╔═══██╗╚══██╔══╝"),
     a(" ███████║██║  ███╗███████╗██║   ██║   ██║"),
@@ -23,7 +22,8 @@ function header(theme: Theme): string[] {
     g(" ╚═╝  ╚═╝ ╚═════╝ ╚══════╝ ╚═════╝    ╚═╝"),
     d("  A.G.S.O.T — Assault Garden Special Operations Toolkit") + g(`  v${version}`),
     d("  made by 0v3r51ght  //  Citadel Research"),
-    "",
+    d("  offensive security harness  ·  35 skills  ·  6 platoons  ·  10 MCP servers"),
+    d("  type a target, or / for commands"),
   ];
 }
 

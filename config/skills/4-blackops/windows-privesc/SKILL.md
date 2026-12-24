@@ -3,7 +3,7 @@ name: windows-privesc
 description: Use when escalating privileges on an authorized Windows host from a user shell to Administrator/SYSTEM.
 ---
 
-# Windows Privilege Escalation (4th Platoon)
+# Windows Privilege Escalation (4th Platoon — BlackOps Unit)
 
 ## Enumerate
 ```powershell

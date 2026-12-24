@@ -3,7 +3,7 @@ name: engagement-planning
 description: Use when starting any security engagement or operation to define objective, scope, success criteria, phases, evidence, and stop conditions before touching a target.
 ---
 
-# Engagement Planning (1st Platoon)
+# Engagement Planning (1st Platoon — Tactical Unit)
 
 ## Trigger
 Any new operation, target, or change of objective.

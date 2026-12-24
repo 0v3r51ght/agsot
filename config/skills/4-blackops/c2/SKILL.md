@@ -3,7 +3,7 @@ name: c2
 description: Use when establishing and managing authorized command-and-control channels, including listeners, redirectors, beacons, and operational security.
 ---
 
-# Command and Control (4th Platoon)
+# Command and Control (4th Platoon — BlackOps Unit)
 
 ## Design
 - Protocol: HTTPS, DNS, SMB, WebSocket, or custom.

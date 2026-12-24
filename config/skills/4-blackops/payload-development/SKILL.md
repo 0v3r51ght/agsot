@@ -3,7 +3,7 @@ name: payload-development
 description: Use when building or adapting payloads, shells, loaders, and stagers for an authorized engagement.
 ---
 
-# Payload Development (4th Platoon)
+# Payload Development (4th Platoon — BlackOps Unit)
 
 ## Choose
 - Shell: bash, PowerShell, Python, PHP, JSP, ASPX.

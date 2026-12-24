@@ -3,7 +3,7 @@ name: credential-access
 description: Use when harvesting credentials, hashes, tickets, tokens, and secrets from authorized hosts and cloud environments.
 ---
 
-# Credential Access (4th Platoon)
+# Credential Access (4th Platoon — BlackOps Unit)
 
 ## Linux
 ```bash

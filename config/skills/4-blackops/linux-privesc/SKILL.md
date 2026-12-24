@@ -3,7 +3,7 @@ name: linux-privesc
 description: Use when escalating privileges on an authorized Linux host from a low-privilege shell to root or another target account.
 ---
 
-# Linux Privilege Escalation (4th Platoon)
+# Linux Privilege Escalation (4th Platoon — BlackOps Unit)
 
 ## Enumerate
 ```bash

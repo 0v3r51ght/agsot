@@ -3,7 +3,7 @@ name: osint
 description: Use when gathering public intelligence on an organization, person, domain, credential leak, or infrastructure without direct target contact.
 ---
 
-# OSINT (2nd Platoon)
+# OSINT (2nd Platoon — Scout Unit)
 
 ## Organization
 - WHOIS/RDAP, ASN, subsidiaries, acquisitions.
