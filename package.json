@@ -1,0 +1,27 @@
+{
+  "name": "agsot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A.G.S.O.T - Assault Garden Special Operations Toolkit. An agentic offensive security harness made by 0v3r51ght.",
+  "license": "AGSOT-1.0",
+  "author": "0v3r51ght",
+  "homepage": "https://github.com/0v3r51ght/agsot",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/0v3r51ght/agsot.git"
+  },
+  "pi": {
+    "extensions": [
+      "config/extensions"
+    ],
+    "skills": [
+      "config/skills"
+    ],
+    "prompts": [
+      "config/prompts"
+    ],
+    "themes": [
+      "config/themes"
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# A.G.S.O.T offline smoke tests. Made by 0v3r51ght.
+set -uo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+pass=0
+fail=0
+NODE_BIN="${NODE_BIN:-$(command -v node 2>/dev/null || true)}"
+[ -n "$NODE_BIN" ] || NODE_BIN="$HOME/.local/share/pi-node/current/bin/node"
+[ -x "$NODE_BIN" ] || NODE_BIN=node
+ok() { printf "  \033[32mPASS\033[0m %s\n" "$*"; pass=$((pass+1)); }
+bad() { printf "  \033[31mFAIL\033[0m %s\n" "$*"; fail=$((fail+1)); }
+check() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else bad "$1"; fi; }
+
+echo "AGSOT SMOKE TESTS"
+check "VERSION is 1.0.0" "[ \"\$(cat '$ROOT/VERSION')\" = 1.0.0 ]"
+check "installer syntax" "bash -n '$ROOT/install.sh'"
+for f in "$ROOT"/bin/agsot*; do
+  check "syntax: $(basename "$f")" "bash -n '$f'"
+done
+check "patch script syntax" "$NODE_BIN --check '$ROOT/scripts/patch-runtime.mjs'"
+check "settings.json parses" "python3 -c 'import json,sys;json.load(open(sys.argv[1]))' '$ROOT/config/settings.json'"
+check "models.json parses" "python3 -c 'import json,sys;json.load(open(sys.argv[1]))' '$ROOT/config/models.json'"
+check "mcp.json parses" "python3 -c 'import json,sys;json.load(open(sys.argv[1]))' '$ROOT/config/mcp.json'"
+check "Agnes provider present" "python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));assert \"agnes\" in d[\"providers\"]' '$ROOT/config/models.json'"
+check "Refuseless provider present" "python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));assert \"refuseless\" in d[\"providers\"]' '$ROOT/config/models.json'"
+check "exactly six agents" "[ \"\$(find '$ROOT/config/agents' -maxdepth 1 -name '*.md' | wc -l)\" = 6 ]"
+check "at least 35 skills" "[ \"\$(find '$ROOT/config/skills' -name SKILL.md | wc -l)\" -ge 35 ]"
+check "platoon registry extension" "grep -q agsot_platoons '$ROOT/config/extensions/agsot-platoons.ts'"
+check "plain-language footer" "grep -q 'Context:' '$ROOT/config/extensions/agsot-branding.ts'"
+check "last-good checkpoint in installer" "grep -q 'last-good.tar.gz' '$ROOT/install.sh'"
+check "last-good restore in doctor" "grep -q 'restoring last-good checkpoint' '$ROOT/bin/agsot-doctor'"
+check "README has Citadel Research" "grep -q 'Citadel Research' '$ROOT/README.md'"
+check "README has no runtime-project mention" "! grep -qi 'pi agent' '$ROOT/README.md'"
+check "LICENSE has attribution clause" "grep -q 'DERIVATIVE NOTICE' '$ROOT/LICENSE'"
+
+echo
+echo "Result: $pass passed, $fail failed"
+[ "$fail" = 0 ]

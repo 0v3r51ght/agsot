@@ -1,0 +1,103 @@
+/**
+ * A.G.S.O.T Platoon Registry
+ *
+ * Gives the model an explicit, callable map of the six Assault Garden
+ * platoons: their roles, owning agents, skills, MCP support, and hand-off
+ * rules. The model uses this to identify which platoon owns a task before
+ * planning or dispatching subagents. It is informational only; platoons are
+ * a categorization scheme, not separate binaries.
+ *
+ * Made by 0v3r51ght.
+ */
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { Type } from "typebox";
+
+const PLATOONS = [
+  {
+    id: 1,
+    name: "1st Platoon - Tactical",
+    callsign: "Tactical",
+    role: "Planning, scope, rules of engagement, attack strategy, success criteria.",
+    agent: "tactical-planner",
+    skills: ["engagement-planning", "rules-of-engagement", "attack-strategy", "finding-validation"],
+    when: "First contact, ambiguous scope, engagement plan, or when the operation needs re-planning.",
+  },
+  {
+    id: 2,
+    name: "2nd Platoon - Scout",
+    callsign: "Scout",
+    role: "Passive/active reconnaissance, OSINT, enumeration, network and system mapping.",
+    agent: "scout",
+    skills: ["passive-recon", "active-recon", "osint", "network-mapping", "cloud-recon", "ad-enumeration"],
+    when: "Target is unknown or under-mapped; collect hosts, ports, services, identities, and relationships.",
+  },
+  {
+    id: 3,
+    name: "3rd Platoon - SpecOps",
+    callsign: "SpecOps",
+    role: "Investigate Scout findings, validate vulnerabilities, focused penetration testing.",
+    agent: "specops",
+    skills: ["web-app-pentest", "api-security", "network-pentest", "vulnerability-validation", "cloud-pentest", "container-pentest"],
+    when: "A finding must be confirmed, reproduced, or turned into a reliable exploitation path.",
+  },
+  {
+    id: 4,
+    name: "4th Platoon - BlackOps",
+    callsign: "BlackOps",
+    role: "Exploitation, privilege escalation, lateral movement, C2, payloads, credential access, exfiltration, crypto attacks.",
+    agent: "blackops",
+    skills: ["exploitation", "payload-development", "linux-privesc", "windows-privesc", "lateral-movement", "c2", "credential-access", "data-exfiltration", "crypto-attacks", "binary-exploitation", "reverse-engineering"],
+    when: "A validated target path exists and the operator asked for offensive action.",
+  },
+  {
+    id: 5,
+    name: "5th Platoon - Oversight",
+    callsign: "Oversight",
+    role: "Verify facts, catch hallucinations, enforce evidence and scope, audit the report.",
+    agent: "oversight",
+    skills: ["finding-validation", "evidence-integrity", "report-writing"],
+    when: "Before any finding is reported, when evidence is thin, or when the work may have drifted from the objective.",
+  },
+  {
+    id: 6,
+    name: "6th Platoon - Citadel",
+    callsign: "Citadel",
+    role: "Defend the operator, OPSEC, secure communications, cleanup, hardening, incident response.",
+    agent: "citadel",
+    skills: ["opsec", "secure-comms", "cleanup", "defensive-monitoring", "incident-response"],
+    when: "Before, during, and after an operation: OPSEC review, credential handling, logs, cleanup, defender impact.",
+  },
+] as const;
+
+const REGISTRY_TEXT = [
+  "A.G.S.O.T PLATOON REGISTRY",
+  "Platoons categorize agents, skills, tools, and MCP servers. They are not separate binaries.",
+  "Identify the owning platoon before planning, then either do the work yourself or dispatch its agent with the subagent tool.",
+  "",
+  ...PLATOONS.map((p) => [
+    `${p.name} (${p.callsign})`,
+    `  Agent: ${p.agent}`,
+    `  Role: ${p.role}`,
+    `  Skills: ${p.skills.join(", ")}`,
+    `  Dispatch when: ${p.when}`,
+  ].join("\n")),
+  "",
+  "Default engagement flow: Tactical -> Scout -> SpecOps -> BlackOps -> Oversight -> Citadel.",
+  "Parallelize independent Scout/SpecOps tasks; chain dependent phases with {previous}.",
+].join("\n");
+
+export default function (pi: ExtensionAPI) {
+  pi.registerTool({
+    name: "agsot_platoons",
+    label: "Platoon registry",
+    description:
+      "List AGSOT's six platoons with their roles, owning agents, skills, and dispatch rules. Use before planning an operation or when deciding which platoon/agent owns a task.",
+    parameters: Type.Object({}),
+    async execute() {
+      return {
+        content: [{ type: "text", text: REGISTRY_TEXT }],
+        details: { platoons: PLATOONS },
+      };
+    },
+  });
+}

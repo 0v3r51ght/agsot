@@ -1,0 +1,15 @@
+node_modules/
+runtime/
+*.log
+.DS_Store
+.env
+dist/
+coverage/
+tmp/
+*.tar.gz
+auth.json
+sessions/
+agsot-evidence/
+checkpoints/
+state/
+*.jsonl

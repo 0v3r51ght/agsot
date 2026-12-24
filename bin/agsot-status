@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# A.G.S.O.T live status - Made by 0v3r51ght
+set -uo pipefail
+AGSOT_HOME="${AGSOT_HOME:-$HOME/.agsot}"
+export AGSOT_HOME
+[ -f "$AGSOT_HOME/config/env.sh" ] && . "$AGSOT_HOME/config/env.sh"
+PIDFILE="$AGSOT_HOME/state/agsot.pid"
+NODE_BIN="$AGSOT_HOME/node/bin/node"
+[ -x "$NODE_BIN" ] || NODE_BIN="$HOME/.local/share/pi-node/current/bin/node"
+[ -x "$NODE_BIN" ] || NODE_BIN="$(command -v node 2>/dev/null || true)"
+printf 'A.G.S.O.T  %s\n' "${AGSOT_VERSION:-unknown}"
+printf 'Home       %s\n' "$AGSOT_HOME"
+printf 'Agent      %s\n' "$AGSOT_HOME/agent"
+printf 'Node       %s\n' "$([ -n "$NODE_BIN" ] && "$NODE_BIN" -v 2>/dev/null || echo missing)"
+printf 'Runtime    %s\n' "$([ -n "$NODE_BIN" ] && [ -f "$AGSOT_HOME/runtime/node_modules/@earendil-works/pi-coding-agent/package.json" ] && "$NODE_BIN" -e 'console.log(require(process.argv[1]).version)' "$AGSOT_HOME/runtime/node_modules/@earendil-works/pi-coding-agent/package.json" 2>/dev/null || echo missing)"
+printf '\nProcesses\n'
+found=0
+if [ -f "$PIDFILE" ]; then
+  pid=$(cat "$PIDFILE" 2>/dev/null || true)
+  if [ -n "${pid:-}" ] && kill -0 "$pid" 2>/dev/null; then
+    ps -o pid=,ppid=,etime=,pcpu=,pmem=,cmd= -p "$pid" 2>/dev/null | sed 's/^/  /'
+    found=1
+  fi
+fi
+while read -r pid; do
+  [ -z "$pid" ] && continue
+  [ "$pid" = "$$" ] && continue
+  ps -o pid=,ppid=,etime=,pcpu=,pmem=,cmd= -p "$pid" 2>/dev/null | sed 's/^/  /'
+  found=1
+done < <(pgrep -f "$AGSOT_HOME/(runtime|src)/" 2>/dev/null | sort -u)
+if [ "$found" = 0 ]; then echo "  (not running)"; fi
+printf '\nSessions   %s\n' "$(find "$AGSOT_HOME/agent/sessions" -type f -name '*.jsonl' 2>/dev/null | wc -l | tr -d ' ')"
+printf 'MCP        %s configured\n' "$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("mcpServers",{})))' "$AGSOT_HOME/agent/mcp.json" 2>/dev/null || echo 0)"
+printf 'Disk       %s\n' "$(du -sh "$AGSOT_HOME" 2>/dev/null | awk '{print $1}')"
+printf 'Log        %s\n' "$AGSOT_HOME/state/agsot.log"
+if [ -f "$AGSOT_HOME/state/agsot.log" ]; then
+  printf '\nRecent log\n'
+  tail -n 12 "$AGSOT_HOME/state/agsot.log" 2>/dev/null | sed 's/^/  /'
+fi

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# A.G.S.O.T uninstaller - Made by 0v3r51ght
+set -uo pipefail
+AGSOT_HOME="${AGSOT_HOME:-$HOME/.agsot}"
+AGSOT_BIN_DIR="${AGSOT_BIN_DIR:-$HOME/.local/bin}"
+ASSUME_YES=0
+KEEP=0
+for arg in "$@"; do
+  case "$arg" in
+    -y|--yes) ASSUME_YES=1;;
+    --keep-config) KEEP=1;;
+    -h|--help) echo "Usage: agsot uninstall [--yes] [--keep-config]"; exit 0;;
+  esac
+done
+echo "This will remove AGSOT from:"
+echo "  $AGSOT_HOME"
+echo "  $AGSOT_BIN_DIR/agsot"
+if [ "$KEEP" = 1 ]; then echo "  (agent config will be backed up)"; fi
+if [ "$ASSUME_YES" != 1 ]; then
+  read -r -p "Continue? [y/N] " ans
+  case "$ans" in y|Y|yes|YES) ;; *) echo "Cancelled."; exit 0;; esac
+fi
+"$AGSOT_HOME/bin/agsot-kill" >/dev/null 2>&1 || true
+if [ "$KEEP" = 1 ] && [ -d "$AGSOT_HOME/agent" ]; then
+  backup="$HOME/agsot-config-backup-$(date +%Y%m%d-%H%M%S).tar.gz"
+  tar -czf "$backup" -C "$AGSOT_HOME" agent 2>/dev/null || true
+  echo "Config backup: $backup"
+fi
+if [ -L "$AGSOT_BIN_DIR/agsot" ] || [ -f "$AGSOT_BIN_DIR/agsot" ]; then
+  rm -f "$AGSOT_BIN_DIR/agsot"
+fi
+rm -rf "$AGSOT_HOME"
+echo "A.G.S.O.T removed."

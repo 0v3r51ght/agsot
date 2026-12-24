@@ -1,0 +1,234 @@
+#!/usr/bin/env bash
+# A.G.S.O.T installer - Made by 0v3r51ght
+# Usage:
+#   curl -fsSL https://raw.githubusercontent.com/0v3r51ght/agsot/main/install.sh | bash
+#   ./install.sh [--update] [--no-mcp]
+set -euo pipefail
+
+AGSOT_HOME="${AGSOT_HOME:-$HOME/.agsot}"
+AGSOT_BIN_DIR="${AGSOT_BIN_DIR:-$HOME/.local/bin}"
+REPO_URL="${AGSOT_REPO_URL:-https://github.com/0v3r51ght/agsot.git}"
+NODE_VERSION="22.23.5"
+UPDATE=0
+INSTALL_MCP=1
+for arg in "$@"; do
+  case "$arg" in
+    --update) UPDATE=1;;
+    --no-mcp) INSTALL_MCP=0;;
+    -h|--help) sed -n '2,10p' "$0"; exit 0;;
+    *) echo "Unknown option: $arg" >&2; exit 2;;
+  esac
+done
+
+say() { printf '\033[1;32m[AGSOT]\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m[AGSOT]\033[0m %s\n' "$*" >&2; }
+die() { printf '\033[1;31m[AGSOT]\033[0m %s\n' "$*" >&2; exit 1; }
+
+# ---- locate or fetch source -------------------------------------------------
+script_dir=""
+if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+fi
+tmp_clone=""
+if [ -n "$script_dir" ] && [ -f "$script_dir/bin/agsot" ] && [ -f "$script_dir/VERSION" ]; then
+  src="$script_dir"
+else
+  command -v git >/dev/null 2>&1 || die "git is required for the one-line installer"
+  tmp_clone="$(mktemp -d)"
+  say "Cloning AGSOT..."
+  git clone --depth 1 "$REPO_URL" "$tmp_clone/agsot" >/dev/null 2>&1 || die "Could not clone $REPO_URL"
+  src="$tmp_clone/agsot"
+fi
+
+# ---- node -------------------------------------------------------------------
+need_node() {
+  local c="$1"
+  [ -x "$c" ] || return 1
+  local v
+  v="$("$c" -p 'process.versions.node' 2>/dev/null || true)"
+  [ -n "$v" ] || return 1
+  local major="${v%%.*}"
+  [ "$major" -ge 20 ] 2>/dev/null
+}
+NODE_BIN=""
+for c in "$AGSOT_HOME/node/bin/node" "$HOME/.local/share/pi-node/current/bin/node" "$(command -v node 2>/dev/null || true)"; do
+  if [ -n "$c" ] && need_node "$c"; then NODE_BIN="$c"; break; fi
+done
+if [ -z "$NODE_BIN" ]; then
+  say "Node.js 20+ not found; installing Node $NODE_VERSION into $AGSOT_HOME/node"
+  case "$(uname -s)" in Linux) os=linux;; Darwin) os=darwin;; *) die "Unsupported OS $(uname -s)";; esac
+  case "$(uname -m)" in x86_64|amd64) arch=x64;; aarch64|arm64) arch=arm64;; *) die "Unsupported architecture $(uname -m)";; esac
+  mkdir -p "$AGSOT_HOME/node"
+  url="https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-$os-$arch.tar.xz"
+  tmp="$(mktemp -d)"
+  curl -fsSL "$url" -o "$tmp/node.tar.xz" || die "Node download failed: $url"
+  tar -xJf "$tmp/node.tar.xz" -C "$tmp"
+  rm -rf "$AGSOT_HOME/node"
+  mv "$tmp/node-v$NODE_VERSION-$os-$arch" "$AGSOT_HOME/node"
+  rm -rf "$tmp"
+  NODE_BIN="$AGSOT_HOME/node/bin/node"
+fi
+NODE_DIR="$(cd "$(dirname "$NODE_BIN")" && pwd)"
+NPM="$NODE_DIR/npm"
+[ -f "$NPM" ] || NPM="$(command -v npm || true)"
+[ -n "$NPM" ] || die "npm not found next to $NODE_BIN"
+say "Using Node $("$NODE_BIN" -v) at $NODE_BIN"
+
+# ---- copy source ------------------------------------------------------------
+mkdir -p "$AGSOT_HOME"/{bin,state,agent,src,config}
+if [ "$src" != "$AGSOT_HOME/src" ]; then
+  if [ "$UPDATE" = 1 ] && [ -d "$AGSOT_HOME/src/.git" ]; then
+    say "Updating existing source tree..."
+    git -C "$AGSOT_HOME/src" fetch --all --prune >/dev/null 2>&1 || true
+    git -C "$AGSOT_HOME/src" pull --ff-only >/dev/null 2>&1 || warn "git pull failed; keeping current source"
+  fi
+  say "Installing AGSOT source to $AGSOT_HOME/src"
+  mkdir -p "$AGSOT_HOME/src"
+  (cd "$src" && tar --exclude=.git --exclude=node_modules -cf - .) | (cd "$AGSOT_HOME/src" && tar -xf -)
+  if [ -d "$src/.git" ] && [ ! -d "$AGSOT_HOME/src/.git" ]; then
+    git clone --depth 1 "$REPO_URL" "$AGSOT_HOME/src-git" >/dev/null 2>&1 && \
+      (cd "$AGSOT_HOME/src-git" && tar --exclude=.git -cf - .) | (cd "$AGSOT_HOME/src" && tar -xf -) && rm -rf "$AGSOT_HOME/src-git" || true
+  fi
+fi
+[ -n "$tmp_clone" ] && rm -rf "$tmp_clone"
+
+# ---- runtime ----------------------------------------------------------------
+say "Installing Pi 1.8.0 runtime (pinned)..."
+mkdir -p "$AGSOT_HOME/runtime"
+( cd "$AGSOT_HOME/runtime" && PATH="$NODE_DIR:$PATH" "$NPM" install --no-audit --no-fund --loglevel=error @earendil-works/pi-coding-agent@1.8.0 )
+say "Patching runtime with AGSOT branding and command set..."
+AGSOT_HOME="$AGSOT_HOME" "$NODE_BIN" "$AGSOT_HOME/src/scripts/patch-runtime.mjs" "$AGSOT_HOME/runtime/node_modules/@earendil-works/pi-coding-agent"
+
+# ---- MCP servers ------------------------------------------------------------
+if [ "$INSTALL_MCP" = 1 ]; then
+  # uvx powers the fetch/time/search MCP servers. Bootstrap it when absent.
+  if ! command -v uvx >/dev/null 2>&1; then
+    say "Installing uv (needed by fetch, time, and search MCP servers)..."
+    if curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$HOME/.local/bin" sh >/dev/null 2>&1; then
+      export PATH="$HOME/.local/bin:$PATH"
+    else
+      warn "uv install failed; fetch/time/search MCP servers will be unavailable until uv is installed."
+    fi
+  fi
+  say "Installing pre-configured MCP servers..."
+  mkdir -p "$AGSOT_HOME/mcp"
+  ( cd "$AGSOT_HOME/mcp" && PATH="$NODE_DIR:$PATH" "$NPM" install --no-audit --no-fund --loglevel=error \
+      @modelcontextprotocol/server-memory@2.2.4 \
+      @modelcontextprotocol/server-sequential-thinking@2.2.2 \
+      @modelcontextprotocol/server-filesystem@2.5.0 \
+      mcp-server-sqlite-npx@0.8.0 \
+      @playwright/mcp@0.0.88 \
+      @upstash/context7-mcp@4.9.19 ) || warn "Some MCP packages failed to install; AGSOT will still start."
+fi
+
+# ---- config -----------------------------------------------------------------
+mkdir -p "$AGSOT_HOME"/{bin,state,config,agent,agent/sessions,agent/extensions,agent/agents,agent/skills,agent/prompts,agent/themes,agent/memory}
+cp -f "$AGSOT_HOME/src/config/env.sh" "$AGSOT_HOME/config/env.sh" 2>/dev/null || true
+# Install launcher scripts.
+cp -f "$AGSOT_HOME/src/bin/"agsot* "$AGSOT_HOME/bin/"
+chmod +x "$AGSOT_HOME/bin/"agsot*
+# Seed config files only when absent so updates never overwrite user changes.
+seed() {
+  local rel="$1"
+  local src="$AGSOT_HOME/src/config/$rel"
+  local dst="$AGSOT_HOME/agent/$rel"
+  [ -e "$src" ] || return 0
+  if [ -d "$src" ]; then
+    mkdir -p "$dst"
+    cp -Rn "$src/." "$dst/" 2>/dev/null || true
+  elif [ ! -e "$dst" ]; then
+    mkdir -p "$(dirname "$dst")"
+    cp "$src" "$dst"
+  fi
+}
+seed settings.json
+seed models.json
+seed mcp.json
+seed AGENTS.md
+seed theme.json
+seed extensions
+seed agents
+seed skills
+seed prompts
+seed themes
+# Extensions import host-provided packages; expose the runtime's node_modules.
+ln -sfn "$AGSOT_HOME/runtime/node_modules" "$AGSOT_HOME/agent/node_modules" 2>/dev/null || true
+if [ -d "$AGSOT_HOME/src/config/themes" ]; then
+  cp -f "$AGSOT_HOME/src/config/themes/"* "$AGSOT_HOME/agent/themes/" 2>/dev/null || true
+fi
+
+# Migrate Pi auth/models once, so AGSOT is usable immediately.
+if [ ! -f "$AGSOT_HOME/agent/auth.json" ] && [ -f "$HOME/.pi/agent/auth.json" ]; then
+  cp "$HOME/.pi/agent/auth.json" "$AGSOT_HOME/agent/auth.json"
+  chmod 600 "$AGSOT_HOME/agent/auth.json"
+  say "Imported existing Pi provider credentials."
+fi
+
+# MCP config: rewrite local package commands to the AGSOT install.
+if [ -f "$AGSOT_HOME/agent/mcp.json" ]; then
+  AGSOT_HOME="$AGSOT_HOME" "$NODE_BIN" - <<'NODE'
+const fs=require('fs'), path=require('path');
+const home=process.env.AGSOT_HOME;
+const f=path.join(home,'agent','mcp.json');
+const j=JSON.parse(fs.readFileSync(f,'utf8'));
+for (const [name,s] of Object.entries(j.mcpServers||{})) {
+  if (s.command && s.command.startsWith('@AGSOT_MCP@')) {
+    s.command=s.command.replace('@AGSOT_MCP@', path.join(home,'mcp','node_modules','.bin'));
+  }
+  if (Array.isArray(s.args)) s.args=s.args.map(a=>String(a).replaceAll('@AGSOT_HOME@',home).replaceAll('@HOME@',process.env.HOME));
+  if (s.env) for (const k of Object.keys(s.env)) s.env[k]=String(s.env[k]).replaceAll('@AGSOT_HOME@',home).replaceAll('@HOME@',process.env.HOME);
+}
+fs.writeFileSync(f,JSON.stringify(j,null,2)+'\n');
+NODE
+fi
+
+# ---- link launcher ----------------------------------------------------------
+mkdir -p "$AGSOT_BIN_DIR"
+ln -sf "$AGSOT_HOME/bin/agsot" "$AGSOT_BIN_DIR/agsot"
+say "Linked $AGSOT_BIN_DIR/agsot"
+
+# ---- smoke test -------------------------------------------------------------
+if "$AGSOT_HOME/bin/agsot" --help >/dev/null 2>&1; then
+  say "Runtime smoke test passed."
+else
+  die "Runtime smoke test failed. Run: $AGSOT_HOME/bin/agsot doctor"
+fi
+
+# ---- last-good checkpoint ---------------------------------------------------
+mkdir -p "$AGSOT_HOME/state/checkpoints"
+CHECKPOINT_TMP="$AGSOT_HOME/state/checkpoints/.last-good.tar.gz.tmp"
+CHECKPOINT="$AGSOT_HOME/state/checkpoints/last-good.tar.gz"
+rm -f "$CHECKPOINT_TMP"
+tar -czf "$CHECKPOINT_TMP" -C "$AGSOT_HOME" \
+  agent/settings.json agent/models.json agent/AGENTS.md agent/theme.json \
+  agent/extensions agent/agents agent/skills agent/prompts agent/themes \
+  config bin 2>/dev/null || true
+if [ -s "$CHECKPOINT_TMP" ]; then
+  chmod 600 "$CHECKPOINT_TMP"
+  mv -f "$CHECKPOINT_TMP" "$CHECKPOINT"
+  say "Saved last-good checkpoint."
+else
+  rm -f "$CHECKPOINT_TMP"
+fi
+
+cat <<BANNER
+
+  █████╗  ██████╗ ███████╗ ██████╗ ████████╗
+ ██╔══██╗██╔════╝ ██╔════╝██╔═══██╗╚══██╔══╝
+ ███████║██║  ███╗███████╗██║   ██║   ██║
+ ██╔══██║██║   ██║╚════██║██║   ██║   ██║
+ ██║  ██║╚██████╔╝███████║╚██████╔╝   ██║
+ ╚═╝  ╚═╝ ╚═════╝ ╚══════╝ ╚═════╝    ╚═╝
+
+  A.G.S.O.T  $(cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo 1.0.0)
+  Assault Garden Special Operations Toolkit
+  Made by 0v3r51ght
+
+  Launch:  agsot
+  Status:  agsot status
+  Doctor:  agsot doctor
+
+  Add $AGSOT_BIN_DIR to your PATH if needed:
+    export PATH="$AGSOT_BIN_DIR:\$PATH"
+
+BANNER

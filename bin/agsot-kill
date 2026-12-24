@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Stop A.G.S.O.T and its children - Made by 0v3r51ght
+set -uo pipefail
+AGSOT_HOME="${AGSOT_HOME:-$HOME/.agsot}"
+export AGSOT_HOME
+PIDFILE="$AGSOT_HOME/state/agsot.pid"
+self=$$
+protected=" $self $PPID "
+
+kill_tree() {
+  local pid="$1" sig="${2:-TERM}" child
+  for child in $(pgrep -P "$pid" 2>/dev/null); do
+    case "$protected" in *" $child "*) continue;; esac
+    kill_tree "$child" "$sig"
+  done
+  kill -"$sig" "$pid" 2>/dev/null || true
+}
+
+pids=""
+[ -f "$PIDFILE" ] && pids="$(cat "$PIDFILE" 2>/dev/null || true)"
+pids="$pids $(pgrep -f "$AGSOT_HOME/(runtime|src)/" 2>/dev/null || true)"
+pids="$pids $(pgrep -f "$AGSOT_HOME/bin/agsot" 2>/dev/null || true)"
+pids="$(echo "$pids" | tr ' ' '\n' | awk -v s="$self" -v p="$PPID" 'NF && $1!=s && $1!=p' | sort -u)"
+
+if [ -z "$pids" ]; then
+  echo "AGSOT is not running."
+  rm -f "$PIDFILE"
+  exit 0
+fi
+
+echo "Stopping AGSOT processes: $(echo $pids | tr '\n' ' ')"
+for pid in $pids; do kill_tree "$pid" TERM; done
+for _ in $(seq 1 20); do
+  alive=0
+  for pid in $pids; do kill -0 "$pid" 2>/dev/null && alive=1; done
+  [ "$alive" = 0 ] && break
+  sleep 0.25
+done
+for pid in $pids; do kill_tree "$pid" KILL; done
+rm -f "$PIDFILE"
+echo "AGSOT stopped."

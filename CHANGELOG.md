@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to A.G.S.O.T are documented here.
+
+## [1.0.0] - 2026-12-24
+
+### Added
+
+- A.G.S.O.T terminal harness with branded header, title, theme, and plain-language footer.
+- Six platoons: Tactical, Scout, SpecOps, BlackOps, Oversight, Citadel.
+- 35 skills, 6 specialist agents, and the `agsot_platoons` registry tool.
+- `subagent` tool with single, parallel, and chain modes.
+- `agsot_evidence` and `agsot_crypto` tools.
+- Nine pre-configured MCP servers: memory, sequential-thinking, filesystem,
+  sqlite, playwright, context7, fetch, time, duckduckgo-search.
+- Exact twelve-command interface: `/new`, `/clear`, `/resume`, `/remove`,
+  `/compact`, `/Stop`, `/thinking`, `/model`, `/connect`, `/mcp`, `/purge`,
+  `/update`.
+- CLI commands: `agsot`, `status`, `restart`, `doctor`, `kill`, `uninstall`,
+  `update`.
+- Agnes and Refuseless provider catalog entries.
+- One-line and manual installers, last-good checkpoints, and doctor restore.
+- Evidence-first operating posture with Oversight and Citadel review.
+
+### Security
+
+- Unknown slash commands are blocked before model dispatch.
+- `/Stop` aborts turns, bash commands, compaction, retries, and tracked children.
+- Credentials, sessions, and evidence are excluded from checkpoints.
+- Checkpoints are mode `600`.

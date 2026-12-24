@@ -1,0 +1,41 @@
+{
+  "$schema": "https://pi.dev/schemas/settings.schema.json",
+  "defaultProvider": "agnes",
+  "defaultModel": "agnes-2.5-flash",
+  "defaultThinkingLevel": "medium",
+  "shellCommandPrefix": ". \"$HOME/.agsot/config/env.sh\"",
+  "defaultTools": [
+    "read",
+    "bash",
+    "edit",
+    "write",
+    "grep",
+    "find",
+    "ls",
+    "+codemode",
+    "+tool_search"
+  ],
+  "quietStartup": false,
+  "theme": "agsot",
+  "terminal": {
+    "showTerminalProgress": true
+  },
+  "compaction": {
+    "enabled": true,
+    "reserveTokens": 20000,
+    "keepRecentTokens": 30000
+  },
+  "warnings": {
+    "anthropicExtraUsage": true
+  },
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
+  },
+  "enableSkillCommands": false,
+  "extensions": [
+    "-builtin:llama.cpp"
+  ]
+}

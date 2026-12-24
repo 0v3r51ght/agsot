@@ -1,0 +1,48 @@
+# Commands
+
+## In-session commands
+
+A.G.S.O.T exposes exactly these twelve commands. Unknown slash commands are
+blocked before they can reach the model.
+
+| Command | Description |
+|---|---|
+| `/new` | Start a new operation session. |
+| `/clear` | Clear the visible transcript. The current session is kept. |
+| `/resume` | Select and resume a previous session. |
+| `/remove` | Select a previous session and delete it with Enter. |
+| `/compact` | Compact the current context. |
+| `/Stop` | Stop the current turn, bash command, compaction, retry, and tracked children. |
+| `/thinking [level]` | Set reasoning effort. Levels depend on the model: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. |
+| `/model` | Select a model. |
+| `/connect` | Connect a provider and configure an API key. |
+| `/mcp` | Show live MCP server status. |
+| `/purge` | Delete every session and start fresh. |
+| `/update` | Update from the repository and reinstall the runtime, preserving config. |
+
+`/thinking none` is accepted as an alias for thinking off.
+
+## CLI commands
+
+| Command | Description |
+|---|---|
+| `agsot` | Launch the Assault Garden. |
+| `agsot status` | Show version, paths, node/runtime versions, processes, session count, MCP count, disk use, and recent logs. |
+| `agsot restart` | Stop and relaunch. |
+| `agsot doctor` | Diagnose, repair, and restore the last-good checkpoint if repair fails. |
+| `agsot kill` | Stop A.G.S.O.T and all tracked services and processes. |
+| `agsot uninstall` | Remove the install, launcher, and docs. |
+| `agsot update` | Update from `main`. |
+| `agsot --help` | Show launcher help. |
+| `agsot --version` | Print the version. |
+
+## Non-interactive use
+
+```bash
+agsot -p "Map the services on 10.10.10.5 and write an evidence-backed summary"
+agsot --model agnes/agnes-2.5-flash -p "Reply with exactly: OK"
+agsot --mode json -p "..." > result.json
+```
+
+Use the interactive TUI for normal operations. Non-interactive mode is useful
+for smoke tests, scripting, and CI.

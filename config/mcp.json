@@ -1,0 +1,97 @@
+{
+  "mcpServers": {
+    "memory": {
+      "command": "@AGSOT_MCP@/mcp-server-memory",
+      "env": {
+        "MEMORY_FILE_PATH": "@AGSOT_HOME@/agent/memory/graph.json"
+      },
+      "exposure": "direct",
+      "timeout": 120,
+      "description": "Persistent knowledge-graph memory: entities, relations, and observations across an operation."
+    },
+    "sequential-thinking": {
+      "command": "@AGSOT_MCP@/mcp-server-sequential-thinking",
+      "exposure": "direct",
+      "timeout": 120,
+      "description": "Structured step-by-step reasoning scratchpad for planning and attack-chain analysis."
+    },
+    "filesystem": {
+      "command": "@AGSOT_MCP@/mcp-server-filesystem",
+      "args": [
+        "@HOME@"
+      ],
+      "exposure": "codemode",
+      "timeout": 120,
+      "description": "Structured filesystem access scoped to the home directory."
+    },
+    "sqlite": {
+      "command": "@AGSOT_MCP@/mcp-server-sqlite-npx",
+      "args": [
+        "@AGSOT_HOME@/agent/agsot.db"
+      ],
+      "exposure": "codemode",
+      "timeout": 120,
+      "description": "Local SQLite database for structured notes, findings, hosts, and evidence indexes."
+    },
+    "playwright": {
+      "command": "@AGSOT_MCP@/playwright-mcp",
+      "args": [
+        "--headless",
+        "--isolated",
+        "--browser",
+        "chromium"
+      ],
+      "exposure": "codemode",
+      "timeout": 180,
+      "description": "Headless browser automation for web app testing, screenshots, and authenticated flows."
+    },
+    "context7": {
+      "command": "@AGSOT_MCP@/context7-mcp",
+      "exposure": "codemode",
+      "timeout": 120,
+      "description": "Version-specific documentation lookup for exploit research and tooling."
+    },
+    "fetch": {
+      "command": "uvx",
+      "args": [
+        "mcp-server-fetch"
+      ],
+      "exposure": "codemode",
+      "timeout": 120,
+      "enabled": true,
+      "description": "Fetch URLs and convert HTML to readable text. Requires uv (https://docs.astral.sh/uv/).",
+      "env": {
+        "PYTHONPATH": "",
+        "VIRTUAL_ENV": ""
+      }
+    },
+    "time": {
+      "command": "uvx",
+      "args": [
+        "mcp-server-time"
+      ],
+      "exposure": "codemode",
+      "timeout": 120,
+      "enabled": true,
+      "description": "Time and timezone operations for logs, timelines, and cross-zone coordination. Requires uv.",
+      "env": {
+        "PYTHONPATH": "",
+        "VIRTUAL_ENV": ""
+      }
+    },
+    "duckduckgo-search": {
+      "command": "uvx",
+      "args": [
+        "duckduckgo-mcp-server"
+      ],
+      "exposure": "codemode",
+      "timeout": 120,
+      "enabled": true,
+      "description": "Keyless web search for CVEs, writeups, documentation, and OSINT. Requires uv.",
+      "env": {
+        "PYTHONPATH": "",
+        "VIRTUAL_ENV": ""
+      }
+    }
+  }
+}

@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# A.G.S.O.T doctor: diagnose, repair, checkpoint-restore - Made by 0v3r51ght
+set -uo pipefail
+AGSOT_HOME="${AGSOT_HOME:-$HOME/.agsot}"
+export AGSOT_HOME
+[ -f "$AGSOT_HOME/config/env.sh" ] && . "$AGSOT_HOME/config/env.sh"
+NODE_BIN=""
+for c in "$AGSOT_HOME/node/bin/node" "$HOME/.local/share/pi-node/current/bin/node" "$(command -v node 2>/dev/null || true)"; do
+  [ -n "$c" ] && [ -x "$c" ] && { NODE_BIN="$c"; break; }
+done
+NODE_DIR="$(dirname "${NODE_BIN:-/usr/bin/node}")"
+NPM="$NODE_DIR/npm"; [ -f "$NPM" ] || NPM="$(command -v npm 2>/dev/null || true)"
+PKG="$AGSOT_HOME/runtime/node_modules/@earendil-works/pi-coding-agent"
+fail=0
+problems=()
+GOOD_CHECKPOINT="$AGSOT_HOME/state/checkpoints/last-good.tar.gz"
+save_good() {
+  mkdir -p "$AGSOT_HOME/state/checkpoints"
+  local tmp="$AGSOT_HOME/state/checkpoints/.last-good.tar.gz.tmp"
+  rm -f "$tmp"
+  tar -czf "$tmp" -C "$AGSOT_HOME" \
+    agent/settings.json agent/models.json agent/AGENTS.md agent/theme.json \
+    agent/extensions agent/agents agent/skills agent/prompts agent/themes \
+    config bin 2>/dev/null || true
+  if [ -s "$tmp" ]; then
+    chmod 600 "$tmp"
+    mv -f "$tmp" "$GOOD_CHECKPOINT"
+  else
+    rm -f "$tmp"
+  fi
+}
+note() { printf '  %s\n' "$*"; }
+ok() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
+bad() { printf '  \033[31m✗\033[0m %s\n' "$*"; problems+=("$*"); fail=1; }
+
+echo "A.G.S.O.T DOCTOR"
+echo "Home: $AGSOT_HOME"
+
+check() {
+  [ -d "$AGSOT_HOME/agent" ] && ok "agent directory" || bad "agent directory missing"
+  [ -d "$AGSOT_HOME/state" ] && ok "state directory" || bad "state directory missing"
+  [ -x "$AGSOT_HOME/bin/agsot" ] && ok "launcher" || bad "launcher missing"
+  [ -n "$NODE_BIN" ] && ok "node: $($NODE_BIN -v 2>/dev/null)" || bad "node 20+ not found"
+  [ -f "$PKG/dist/cli.js" ] && ok "runtime entry" || bad "runtime missing"
+  [ -f "$AGSOT_HOME/runtime/.agsot-patch" ] && ok "AGSOT runtime patch" || bad "runtime not patched"
+  if [ -f "$PKG/dist/core/slash-commands.js" ] && grep -q 'name: "Stop"' "$PKG/dist/core/slash-commands.js"; then
+    ok "AGSOT command registry"
+  else
+    bad "AGSOT command registry missing"
+  fi
+  for f in settings.json mcp.json; do
+    if [ -f "$AGSOT_HOME/agent/$f" ] && python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$AGSOT_HOME/agent/$f" 2>/dev/null; then
+      ok "$f valid"
+    else
+      bad "$f missing or invalid"
+    fi
+  done
+  if [ -f "$AGSOT_HOME/agent/auth.json" ]; then
+    chmod 600 "$AGSOT_HOME/agent/auth.json" 2>/dev/null || true
+    if python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if isinstance(d,dict) and len(d)>0 else 1)' "$AGSOT_HOME/agent/auth.json" 2>/dev/null; then
+      ok "provider credentials present"
+    else
+      note "provider credentials absent or empty (run /connect after launch)"
+    fi
+  else
+    note "provider credentials absent (run /connect after launch)"
+  fi
+  if "$AGSOT_HOME/bin/agsot" --help >/dev/null 2>&1; then
+    ok "runtime smoke test"
+  else
+    bad "runtime smoke test failed"
+  fi
+}
+
+echo; echo "Checks"
+check
+
+if [ "$fail" = 0 ]; then
+  save_good
+  echo; echo "AGSOT is healthy. Last-good checkpoint refreshed."
+  exit 0
+fi
+
+echo; echo "Repairing..."
+mkdir -p "$AGSOT_HOME/state/checkpoints" "$AGSOT_HOME/agent" "$AGSOT_HOME/state" "$AGSOT_HOME/config" "$AGSOT_HOME/bin"
+stamp=$(date +%Y%m%d-%H%M%S)
+checkpoint="$AGSOT_HOME/state/checkpoints/pre-doctor-$stamp.tar.gz"
+tar -czf "$checkpoint" -C "$AGSOT_HOME" \
+  agent/settings.json agent/models.json agent/AGENTS.md agent/theme.json \
+  agent/extensions agent/agents agent/skills agent/prompts agent/themes \
+  config bin 2>/dev/null || true
+chmod 600 "$checkpoint" 2>/dev/null || true
+echo "  pre-repair checkpoint: $checkpoint"
+
+# Restore missing config from the source tree.
+for f in settings.json mcp.json AGENTS.md theme.json; do
+  if [ ! -f "$AGSOT_HOME/agent/$f" ] && [ -f "$AGSOT_HOME/src/config/$f" ]; then
+    cp "$AGSOT_HOME/src/config/$f" "$AGSOT_HOME/agent/$f"
+    echo "  restored $f"
+  fi
+done
+mkdir -p "$AGSOT_HOME/agent"/{sessions,extensions,agents,skills,prompts,themes,memory}
+chmod +x "$AGSOT_HOME/bin/"agsot* 2>/dev/null || true
+
+# Reinstall runtime if missing or unpatched.
+if [ ! -f "$PKG/dist/cli.js" ] || [ ! -f "$AGSOT_HOME/runtime/.agsot-patch" ]; then
+  if [ -n "$NODE_BIN" ] && [ -n "$NPM" ]; then
+    echo "  reinstalling runtime..."
+    mkdir -p "$AGSOT_HOME/runtime"
+    (cd "$AGSOT_HOME/runtime" && PATH="$NODE_DIR:$PATH" "$NPM" install --no-audit --no-fund --loglevel=error @earendil-works/pi-coding-agent@1.8.0)
+    if [ -f "$AGSOT_HOME/src/scripts/patch-runtime.mjs" ]; then
+      "$NODE_BIN" "$AGSOT_HOME/src/scripts/patch-runtime.mjs" "$PKG"
+    fi
+  else
+    if [ -x "$AGSOT_HOME/src/install.sh" ]; then
+      echo "  delegating to installer for Node/runtime..."
+      AGSOT_HOME="$AGSOT_HOME" "$AGSOT_HOME/src/install.sh" --update --no-mcp || true
+    fi
+  fi
+fi
+
+fail=0; problems=()
+echo; echo "Re-check"
+check
+if [ "$fail" = 0 ]; then
+  save_good
+  echo; echo "AGSOT repaired and healthy. Last-good checkpoint refreshed."
+  exit 0
+fi
+
+# Last resort: restore the pre-repair checkpoint's user config.
+echo; echo "Repair failed; restoring last-good checkpoint..."
+if [ -f "$GOOD_CHECKPOINT" ]; then
+  tar -xzf "$GOOD_CHECKPOINT" -C "$AGSOT_HOME" 2>/dev/null || true
+  echo "  restored: $GOOD_CHECKPOINT"
+elif [ -f "$checkpoint" ]; then
+  tar -xzf "$checkpoint" -C "$AGSOT_HOME" 2>/dev/null || true
+  echo "  restored pre-repair checkpoint: $checkpoint"
+else
+  echo "  no checkpoint available"
+fi
+echo "Remaining problems:"
+printf '  - %s\n' "${problems[@]}"
+echo "Try a clean reinstall: curl -fsSL https://raw.githubusercontent.com/0v3r51ght/agsot/main/install.sh | bash"
+exit 1

@@ -1,0 +1,230 @@
+#!/usr/bin/env node
+/**
+ * A.G.S.O.T runtime rebrand + command patch.
+ * Target: @earendil-works/pi-coding-agent@1.8.0 (unbundled dist/cli.js entry).
+ * Made by 0v3r51ght.
+ */
+import fs from "node:fs";
+import path from "node:path";
+
+const home = process.env.AGSOT_HOME || path.join(process.env.HOME || "", ".agsot");
+const pkgRoot = process.argv[2] || path.join(home, "runtime", "node_modules", "@earendil-works", "pi-coding-agent");
+const dist = path.join(pkgRoot, "dist");
+
+function fail(msg) {
+  console.error(`AGSOT PATCH ERROR: ${msg}`);
+  process.exit(1);
+}
+function read(file) {
+  if (!fs.existsSync(file)) fail(`missing ${file}`);
+  return fs.readFileSync(file, "utf8");
+}
+function write(file, text) {
+  fs.writeFileSync(file, text);
+}
+function replaceOnce(text, needle, replacement, label) {
+  const at = text.indexOf(needle);
+  if (at === -1) fail(`patch anchor not found: ${label}`);
+  if (text.indexOf(needle, at + 1) !== -1) fail(`patch anchor is not unique: ${label}`);
+  return text.slice(0, at) + replacement + text.slice(at + needle.length);
+}
+
+// ---- package.json: official Pi rebrand hook ---------------------------------
+const pkgFile = path.join(pkgRoot, "package.json");
+const pkg = JSON.parse(read(pkgFile));
+pkg.piConfig = { name: "agsot", configDir: ".agsot" };
+pkg.description = "A.G.S.O.T - Assault Garden Special Operations Toolkit (agentic offensive security harness)";
+write(pkgFile, JSON.stringify(pkg, null, "\t") + "\n");
+
+// ---- built-in slash command registry ---------------------------------------
+const commands = `export const BUILTIN_SLASH_COMMANDS = [
+    { name: "new", description: "Start a new operation session" },
+    { name: "clear", description: "Clear the visible chat, keep the current session" },
+    { name: "resume", description: "Resume a previous session" },
+    { name: "compact", description: "Compact the current context" },
+    { name: "Stop", description: "Stop the agent and all background processes" },
+    { name: "thinking", description: "Set reasoning effort", argumentHint: "<none|medium|high>" },
+    { name: "model", description: "Select a model", argumentHint: "<provider/model>" },
+    { name: "connect", description: "Connect a provider and configure its API key", argumentHint: "<provider>" },
+];`;
+const slashFile = path.join(dist, "core", "slash-commands.js");
+let slash = read(slashFile);
+slash = slash.replace(/export const BUILTIN_SLASH_COMMANDS = \[[\s\S]*?\n\];/, commands);
+if (!slash.includes('name: "clear"') || !slash.includes('name: "Stop"')) fail("slash command registry patch failed");
+write(slashFile, slash);
+
+// ---- interactive dispatcher -------------------------------------------------
+const imFile = path.join(dist, "modes", "interactive", "interactive-mode.js");
+let im = read(imFile);
+if (!im.includes("AGSOT_PATCH_V1")) {
+const handlerAnchor = `            text = text.trim();
+            if (!text)
+                return;`;
+const handlers = `${handlerAnchor}
+            // AGSOT_PATCH_V1
+            // ===== AGSOT managed commands =====
+            if (text === "/clear") {
+                this.editor.setText("");
+                this.handleClearViewCommand();
+                return;
+            }
+            if (text === "/Stop" || text === "/stop") {
+                this.editor.setText("");
+                await this.handleStopCommand();
+                return;
+            }
+            if (text === "/connect" || text.startsWith("/connect ")) {
+                const providerRef = text.startsWith("/connect ") ? text.slice(9).trim() : undefined;
+                this.editor.setText("");
+                await this.handleLoginCommand(providerRef);
+                return;
+            }
+            // ===== end AGSOT managed commands =====`;
+im = replaceOnce(im, handlerAnchor, handlers, "submit handler start");
+
+const disabledAnchor = `            // ===== end AGSOT managed commands =====`;
+const disabled = `${disabledAnchor}
+            if (/^\\/(?:settings|scoped-models|export|import|share|bug|copy|name|session|changelog|hotkeys|fork|clone|tree|trust|login|logout|quit|reload|debug|arminsayshi|dementedelves)(?:\\s|$)/.test(text)) {
+                this.editor.setText("");
+                this.showWarning("Command disabled in AGSOT. Available: /new /clear /resume /remove /compact /Stop /thinking /model /connect /mcp /purge /update");
+                return;
+            }`;
+im = replaceOnce(im, disabledAnchor, disabled, "disabled command guard");
+
+const methods = `    handleClearViewCommand() {
+        this.clearStatusIndicator();
+        this.chatContainer.clear();
+        this.ui.requestRender();
+    }
+    async handleStopCommand() {
+        this.clearStatusIndicator();
+        try {
+            await this.session.abort();
+            this.session.abortBash();
+            this.session.abortCompaction?.();
+            this.session.abortRetry?.();
+            this.session.clearQueue?.();
+            killTrackedDetachedChildren();
+            this.showStatus("AGSOT: all operations stopped");
+        }
+        catch (error) {
+            this.showWarning(\`AGSOT stop failed: \${error instanceof Error ? error.message : String(error)}\`);
+        }
+        this.ui.requestRender();
+    }
+    handleDebugCommand() {`;
+im = replaceOnce(im, "    handleDebugCommand() {", methods, "command methods");
+im = im.replace("✓ New session started", "✓ AGSOT: new operation started");
+if (!im.includes("handleClearViewCommand()") || !im.includes("handleStopCommand()")) fail("interactive dispatcher patch failed");
+write(imFile, im);
+}
+
+// ---- AGSOT command safety patch v2 -----------------------------------------
+let imV2 = read(imFile);
+if (!imV2.includes("AGSOT_PATCH_V2")) {
+const trimAnchor = `            text = text.trim();
+            if (!text)
+                return;
+`;
+imV2 = replaceOnce(imV2, trimAnchor, `${trimAnchor}            // AGSOT_PATCH_V2
+            if (text.startsWith("//")) text = text.slice(1);
+`, "command normalization");
+const bashAnchor = `            // Handle bash command (! for normal, !! for excluded from context)`;
+imV2 = replaceOnce(imV2, bashAnchor, `            // AGSOT_PATCH_V2_COMMAND_GUARD
+            if (text.startsWith("/") && !this.isExtensionCommand(text)) {
+                this.editor.setText("");
+                this.showWarning("Unknown command. Available: /new /clear /resume /remove /compact /Stop /thinking /model /connect /mcp /purge /update");
+                return;
+            }
+${bashAnchor}`, "unknown command guard");
+write(imFile, imV2);
+}
+
+// ---- AGSOT thinking alias ---------------------------------------------------
+let imV3 = read(imFile);
+if (!imV3.includes("AGSOT_PATCH_V3")) {
+  const thinkingAnchor = `        const normalized = searchTerm.trim().toLowerCase();`;
+  imV3 = replaceOnce(imV3, thinkingAnchor, `        let normalized = searchTerm.trim().toLowerCase();
+        // AGSOT_PATCH_V3: accept "none" as the human name for thinking off.
+        if (normalized === "none") normalized = "off";`, "thinking none alias");
+  write(imFile, imV3);
+}
+
+// ---- user-facing leftovers -------------------------------------------------
+const modelSelectorFile = path.join(dist, "modes", "interactive", "components", "model-selector.js");
+let modelSelector = read(modelSelectorFile);
+modelSelector = modelSelector.replaceAll(
+  "Only showing models from configured providers. Use /login to add providers.",
+  "Only showing models from configured providers. Use /connect to add one."
+);
+write(modelSelectorFile, modelSelector);
+
+const oauthSelectorFile = path.join(dist, "modes", "interactive", "components", "oauth-selector.js");
+let oauthSelector = read(oauthSelectorFile);
+oauthSelector = oauthSelector.replaceAll("No providers logged in. Use /login first.", "No providers connected. Use /connect first.");
+write(oauthSelectorFile, oauthSelector);
+
+const authGuidanceFile = path.join(dist, "core", "auth-guidance.js");
+let authGuidance = read(authGuidanceFile);
+authGuidance = authGuidance.replaceAll("Use /login to log into a provider via OAuth or API key.", "Use /connect to connect a provider via OAuth or API key.");
+write(authGuidanceFile, authGuidance);
+
+let im2 = read(imFile);
+im2 = im2.replaceAll(
+  "If this looks like a ${APP_NAME} bug, use /bug to send a report to the developers.",
+  "If this looks like an A.G.S.O.T fault, run: agsot doctor."
+);
+im2 = im2.replaceAll(
+  "${APP_NAME} crashed on ${when} (${crash.message}). Run /bug to report it; the crash details are attached automatically.",
+  "${APP_NAME} crashed on ${when} (${crash.message}). Run: agsot doctor. The crash details are attached automatically."
+);
+im2 = im2.replaceAll(
+  "To report this crash: ${resume} run /bug. The crash details are attached automatically.",
+  "To recover: ${resume} run: agsot doctor. The crash details are attached automatically."
+);
+write(imFile, im2);
+
+// ---- slash completion after a leftover "/" ---------------------------------
+const autocompleteFile = path.join(dist, "bundle", "chunks", "chunk-WXHIGTRT.js");
+if (fs.existsSync(autocompleteFile)) {
+  let ac = read(autocompleteFile);
+  ac = ac.replaceAll(
+    'if(prefix.startsWith("/")&&beforePrefix.trim()===""&&!prefix.slice(1).includes("/"))',
+    'if(prefix.startsWith("/")&&beforePrefix.trim()===""&&!prefix.replace(/^\\/+/, "").includes("/"))'
+  );
+  write(autocompleteFile, ac);
+}
+
+const tuiAutocompleteFile = path.join(path.dirname(pkgRoot), "pi-tui", "dist", "autocomplete.js");
+if (fs.existsSync(tuiAutocompleteFile)) {
+  let ac = read(tuiAutocompleteFile);
+  ac = ac.replaceAll(
+    'prefix.startsWith("/") && beforePrefix.trim() === "" && !prefix.slice(1).includes("/")',
+    'prefix.startsWith("/") && beforePrefix.trim() === "" && !prefix.replace(/^\\/+/, "").includes("/")'
+  );
+  write(tuiAutocompleteFile, ac);
+}
+
+// ---- CLI help branding ------------------------------------------------------
+const argsFile = path.join(dist, "cli", "args.js");
+let args = read(argsFile);
+args = args.replace(
+  "${chalk.bold(APP_NAME)} - Assault Garden Special Operations Toolkit",
+  '${chalk.bold("A.G.S.O.T")} - Assault Garden Special Operations Toolkit'
+);
+write(argsFile, args);
+
+// ---- bundled CLI help header -------------------------------------------------
+const bundleHelpFile = path.join(dist, "bundle", "chunks", "chunk-F5RK6SS3.js");
+if (fs.existsSync(bundleHelpFile)) {
+  let bh = read(bundleHelpFile);
+  bh = bh.replaceAll(
+    '${source_default.bold(APP_NAME)} - AI coding assistant with read, bash, edit, write tools',
+    '${source_default.bold("A.G.S.O.T")} - Assault Garden Special Operations Toolkit - agentic offensive security harness'
+  );
+  write(bundleHelpFile, bh);
+}
+
+// ---- marker ----------------------------------------------------------------
+write(path.join(home, "runtime", ".agsot-patch"), `agsot-runtime-patch=1.8.0\npatched=${new Date().toISOString()}\n`);
+console.log("AGSOT runtime patched: rebrand + 12 commands + /clear + /Stop + /connect");

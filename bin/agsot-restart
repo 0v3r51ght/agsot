@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Restart A.G.S.O.T - Made by 0v3r51ght
+set -uo pipefail
+AGSOT_HOME="${AGSOT_HOME:-$HOME/.agsot}"
+export AGSOT_HOME
+"$AGSOT_HOME/bin/agsot-kill" >/dev/null 2>&1 || true
+sleep 0.5
+exec "$AGSOT_HOME/bin/agsot" "$@"

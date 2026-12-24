@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# A.G.S.O.T launcher - Made by 0v3r51ght
+set -euo pipefail
+AGSOT_HOME="${AGSOT_HOME:-$HOME/.agsot}"
+export AGSOT_HOME
+if [ -f "$AGSOT_HOME/config/env.sh" ]; then . "$AGSOT_HOME/config/env.sh"; fi
+
+find_node() {
+  if [ -x "$AGSOT_HOME/node/bin/node" ]; then echo "$AGSOT_HOME/node/bin/node"; return; fi
+  if [ -x "$HOME/.local/share/pi-node/current/bin/node" ]; then echo "$HOME/.local/share/pi-node/current/bin/node"; return; fi
+  command -v node 2>/dev/null || true
+}
+
+cmd="${1:-}"
+case "$cmd" in
+  status|doctor|restart|kill|uninstall|update)
+    shift || true
+    exec "$AGSOT_HOME/bin/agsot-$cmd" "$@"
+    ;;
+  version|--version|-v)
+    cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo "1.0.0"
+    exit 0
+    ;;
+  help|--help|-h)
+    if [ "$cmd" = "help" ]; then
+      cat <<'HELP'
+A.G.S.O.T - Assault Garden Special Operations Toolkit
+Made by 0v3r51ght
+
+Usage:
+  agsot                 Launch the Assault Garden
+  agsot status          Live status of AGSOT and its processes
+  agsot restart         Restart AGSOT
+  agsot doctor          Diagnose and repair AGSOT (restores checkpoint on failure)
+  agsot kill            Stop AGSOT and all background processes
+  agsot uninstall       Remove AGSOT from this machine
+  agsot update          Update AGSOT from the repository
+
+All other arguments are passed to the Pi agent runtime.
+HELP
+      exit 0
+    fi
+    ;;
+esac
+
+NODE_BIN="$(find_node)"
+if [ -z "$NODE_BIN" ]; then
+  echo "AGSOT: Node.js not found. Run: agsot doctor" >&2
+  exit 127
+fi
+RUNTIME="$AGSOT_HOME/runtime/node_modules/@earendil-works/pi-coding-agent/dist/cli.js"
+if [ ! -f "$RUNTIME" ]; then
+  echo "AGSOT: runtime missing. Run: agsot doctor" >&2
+  exit 127
+fi
+mkdir -p "$AGSOT_HOME/state"
+printf '%s\n' "$$" > "$AGSOT_HOME/state/agsot.pid"
+exec "$NODE_BIN" "$RUNTIME" "$@"

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# A.G.S.O.T updater - Made by 0v3r51ght
+set -euo pipefail
+AGSOT_HOME="${AGSOT_HOME:-$HOME/.agsot}"
+export AGSOT_HOME
+[ -f "$AGSOT_HOME/config/env.sh" ] && . "$AGSOT_HOME/config/env.sh"
+REPO_URL="${AGSOT_REPO_URL:-https://github.com/0v3r51ght/agsot.git}"
+echo "A.G.S.O.T updater"
+old="$(cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo unknown)"
+command -v git >/dev/null 2>&1 || { echo "git is required to update" >&2; exit 2; }
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+git clone --depth 1 --branch main "$REPO_URL" "$tmp/agsot"
+mkdir -p "$AGSOT_HOME/src"
+(cd "$tmp/agsot" && tar --exclude=.git --exclude=node_modules -cf - .) | (cd "$AGSOT_HOME/src" && tar -xf -)
+AGSOT_HOME="$AGSOT_HOME" "$AGSOT_HOME/src/install.sh" --update --no-mcp
+new="$(cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo unknown)"
+echo "AGSOT updated: $old -> $new"
+echo "Restart AGSOT to apply runtime changes: agsot restart"

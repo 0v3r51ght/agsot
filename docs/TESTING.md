@@ -1,0 +1,78 @@
+# Testing
+
+A.G.S.O.T is tested in a real terminal on a Debian 13 x86_64 host. Every claim
+below was observed, not inferred.
+
+## Automated checks
+
+```bash
+bash -n install.sh
+bash -n bin/agsot bin/agsot-doctor bin/agsot-status bin/agsot-kill bin/agsot-restart bin/agsot-uninstall bin/agsot-update
+node --check scripts/patch-runtime.mjs
+agsot --help
+agsot --version
+agsot status
+agsot doctor
+```
+
+## Interactive checks
+
+| Area | Test | Expected |
+|---|---|---|
+| Startup | launch `agsot` in a 120x44 terminal | banner, 6 extensions, 35 skills, Agnes default |
+| `/new` | run `/new` | new session message, context reset |
+| `/clear` | run `/clear` | visible transcript clears, session remains |
+| `/resume` | run `/resume` | previous sessions listed, selection resumes |
+| `/remove` | run `/remove`, select, confirm | session count decreases |
+| `/purge` | run `/purge`, confirm | all sessions deleted, fresh session |
+| `/compact` | run `/compact` on a small session | clear "nothing to compact" error |
+| `/Stop` | run `!sleep 30`, then `/Stop` | command cancelled, "all operations stopped" |
+| `/thinking` | select medium | footer shows thinking medium |
+| `/thinking none` | run command | thinking off |
+| `/model` | open selector | Agnes default, Refuseless available after key |
+| `/connect` | filter `refuseless` | provider listed as not configured |
+| `/mcp` | open manager | 9 servers connected |
+| `/update` | run after release | source/runtime updated, config preserved |
+
+## Tool checks
+
+- `agsot_platoons`: model called it and returned `scout` for the 2nd Platoon.
+- `subagent`: single, parallel, and chain modes; child failure preserves stderr.
+- `agsot_evidence`: created engagement directory, findings, timeline, hosts, and hashes.
+- `agsot_crypto`: hash, encode, and decode helpers.
+- Footer: `Context: X% of 524k`, `Spent: $0.000`, `Tokens: N in / M out`.
+
+## Provider checks
+
+Only explicitly authorized keys are used. The documented smoke test is:
+
+```bash
+agsot --model agnes/agnes-2.5-flash -p "Reply with exactly: AGSOT-OK"
+```
+
+Verified result: `AGSOT-OK`.
+
+A medium-thinking test returned `THINKING-OK` with the footer
+`2.5% of 524k`, `Spent: $0.000`, `167 in / 203 out`, `13k cached`.
+
+## Fresh-install check
+
+Run the installer with an isolated home and bin directory:
+
+```bash
+HOME=/tmp/agsot-test-home AGSOT_HOME=/tmp/agsot-test-home/.agsot AGSOT_BIN_DIR=/tmp/agsot-test-home/bin ./install.sh --no-mcp
+```
+
+Then:
+
+```bash
+/tmp/agsot-test-home/bin/agsot --help
+/tmp/agsot-test-home/bin/agsot status
+/tmp/agsot-test-home/bin/agsot doctor
+```
+
+## Known expected messages
+
+- `/compact` on an empty session: `Nothing to compact (session too small)`.
+- `/mcp` when a package is missing: server marked failed; `agsot doctor`
+  reinstalls MCP packages.
