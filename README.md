@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="docs/screenshots/startup.png" alt="A.G.S.O.T terminal" width="900">
-
 # A.G.S.O.T
 
 ### Assault Garden Special Operations Toolkit
