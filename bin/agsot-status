@@ -15,18 +15,36 @@ printf 'Node       %s\n' "$([ -n "$NODE_BIN" ] && "$NODE_BIN" -v 2>/dev/null || 
 printf 'Runtime    %s\n' "$([ -n "$NODE_BIN" ] && [ -f "$AGSOT_HOME/runtime/node_modules/@earendil-works/pi-coding-agent/package.json" ] && "$NODE_BIN" -e 'console.log(require(process.argv[1]).version)' "$AGSOT_HOME/runtime/node_modules/@earendil-works/pi-coding-agent/package.json" 2>/dev/null || echo missing)"
 printf '\nProcesses\n'
 found=0
+seen=" "
 if [ -f "$PIDFILE" ]; then
   pid=$(cat "$PIDFILE" 2>/dev/null || true)
   if [ -n "${pid:-}" ] && kill -0 "$pid" 2>/dev/null; then
     ps -o pid=,ppid=,etime=,pcpu=,pmem=,cmd= -p "$pid" 2>/dev/null | sed 's/^/  /'
     found=1
+    seen="$seen$pid "
   fi
 fi
+# The runtime rewrites its process title to "agsot", so pgrep -f paths miss it.
+# Match the title, then confirm the process belongs to this install.
+for pid in $(pgrep -x agsot 2>/dev/null); do
+  [ -z "$pid" ] && continue
+  [ "$pid" = "$$" ] && continue
+  case "$seen" in *" $pid "*) continue;; esac
+  if [ -r "/proc/$pid/environ" ]; then
+    tr "\0" "\n" < "/proc/$pid/environ" 2>/dev/null | grep -qx "AGSOT_HOME=$AGSOT_HOME" || continue
+  fi
+  ps -o pid=,ppid=,etime=,pcpu=,pmem=,cmd= -p "$pid" 2>/dev/null | sed 's/^/  /'
+  found=1
+  seen="$seen$pid "
+done
 while read -r pid; do
   [ -z "$pid" ] && continue
   [ "$pid" = "$$" ] && continue
+  [ "$pid" = "$PPID" ] && continue
+  case "$seen" in *" $pid "*) continue;; esac
   ps -o pid=,ppid=,etime=,pcpu=,pmem=,cmd= -p "$pid" 2>/dev/null | sed 's/^/  /'
   found=1
+  seen="$seen$pid "
 done < <(pgrep -f "$AGSOT_HOME/(runtime|src)/" 2>/dev/null | sort -u)
 if [ "$found" = 0 ]; then echo "  (not running)"; fi
 printf '\nSessions   %s\n' "$(find "$AGSOT_HOME/agent/sessions" -type f -name '*.jsonl' 2>/dev/null | wc -l | tr -d ' ')"

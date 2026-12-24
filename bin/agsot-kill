@@ -18,6 +18,15 @@ kill_tree() {
 
 pids=""
 [ -f "$PIDFILE" ] && pids="$(cat "$PIDFILE" 2>/dev/null || true)"
+# The runtime sets its process title to "agsot"; match it explicitly and scope
+# by AGSOT_HOME so one install never kills another.
+for pid in $(pgrep -x agsot 2>/dev/null || true); do
+  if [ -r "/proc/$pid/environ" ]; then
+    tr "\0" "\n" < "/proc/$pid/environ" 2>/dev/null | grep -qx "AGSOT_HOME=$AGSOT_HOME" && pids="$pids $pid"
+  else
+    pids="$pids $pid"
+  fi
+done
 pids="$pids $(pgrep -f "$AGSOT_HOME/(runtime|src)/" 2>/dev/null || true)"
 pids="$pids $(pgrep -f "$AGSOT_HOME/bin/agsot" 2>/dev/null || true)"
 pids="$(echo "$pids" | tr ' ' '\n' | awk -v s="$self" -v p="$PPID" 'NF && $1!=s && $1!=p' | sort -u)"
