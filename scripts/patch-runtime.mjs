@@ -209,8 +209,12 @@ if (fs.existsSync(tuiAutocompleteFile)) {
 const argsFile = path.join(dist, "cli", "args.js");
 let args = read(argsFile);
 args = args.replace(
+  "${chalk.bold(APP_NAME)} - AI coding assistant with read, bash, edit, write tools",
+  '${chalk.bold("A.G.S.O.T")} - Assault Garden Special Operations Toolkit - agentic offensive security harness'
+);
+args = args.replace(
   "${chalk.bold(APP_NAME)} - Assault Garden Special Operations Toolkit",
-  '${chalk.bold("A.G.S.O.T")} - Assault Garden Special Operations Toolkit'
+  '${chalk.bold("A.G.S.O.T")} - Assault Garden Special Operations Toolkit - agentic offensive security harness'
 );
 write(argsFile, args);
 
