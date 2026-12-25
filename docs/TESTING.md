@@ -31,6 +31,8 @@ agsot doctor
 | `/thinking none` | run command | thinking off |
 | `/model` | open selector | configured default and live provider models listed |
 | `/connect` | search for a provider | provider listed as not configured |
+| `/connect` (custom) | **Add a custom endpoint**, enter ID, URL, key, blank model ID | models discovered, saved, listed in `/model` |
+| `/model` (custom) | select custom model and prompt | response comes from the custom endpoint |
 | `/mcp` | open manager | 10 servers connected |
 | `/update` | run after release | source/runtime updated, config preserved |
 

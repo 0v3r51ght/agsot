@@ -157,6 +157,8 @@ Then connect a provider:
 
 Pick **Sign in with an API key**, choose a provider, and paste the key. The key is stored in `~/.agsot/agent/auth.json` with mode `600`.
 
+For any OpenAI-compatible API, pick **Add a custom endpoint**. Enter a provider ID, base URL, API key, and optionally a model ID. Leave the model ID blank to discover every chat model from the endpoint's `/models` endpoint. The endpoint is saved to `~/.agsot/agent/models.json`, the key to `auth.json` (mode `600`), and its models appear in `/model` immediately.
+
 For a non-interactive check:
 
 ```bash
@@ -170,6 +172,7 @@ A.G.S.O.T ships with a provider catalog and connects to any supported provider t
 | Provider | Notes |
 |---|---|
 | Any supported provider | Connect with `/connect`, including OpenAI-compatible APIs, Anthropic, OpenAI, OpenRouter, Amazon Bedrock, Azure, and more |
+| Custom endpoint | Pick **Add a custom endpoint** in `/connect` for any OpenAI-compatible API with live `/models` discovery |
 
 Custom providers are discovered dynamically. A.G.S.O.T calls the provider's `/v1/models` endpoint with the configured key, merges the live catalog with the built-in fallback, and exposes every chat model in `/model`. Image, video, embedding, and audio models are filtered out of the chat selector. Thinking levels are mapped per model, so unsupported levels are hidden.
 
@@ -191,7 +194,7 @@ A.G.S.O.T exposes exactly twelve in-session commands. Unknown slash commands are
 | `/Stop` | Stop the current model turn, bash command, compaction, retry, and tracked child processes. |
 | `/thinking [level]` | Set reasoning effort: none, medium, or high (model-dependent). |
 | `/model` | Select a model. |
-| `/connect` | Connect a provider and configure an API key. |
+| `/connect` | Connect a provider, add a custom endpoint, or configure an API key. |
 | `/mcp` | Show live status for every pre-configured MCP server. |
 | `/purge` | Delete every session and start as if new. |
 | `/update` | Pull the latest release and reinstall the runtime, preserving config. |

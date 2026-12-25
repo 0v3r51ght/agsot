@@ -76,6 +76,11 @@ Then connect a provider:
 Choose **Sign in with an API key**, select a provider, and paste the key. The
 key is written to `~/.agsot/agent/auth.json` with mode `600`.
 
+For any OpenAI-compatible API, choose **Add a custom endpoint**, enter a
+provider ID, base URL, API key, and optionally a model ID (blank discovers the
+catalog from `/models`). The endpoint is written to `models.json` and the key
+to `auth.json` with mode `600`.
+
 For a non-interactive check:
 
 ```bash

@@ -1,8 +1,8 @@
 /**
  * A.G.S.O.T dynamic model discovery.
  *
- * Custom providers declared in models.json (Agnes, Refuseless, and any future
- * OpenAI-compatible provider) are registered with a live /v1/models catalog.
+ * Custom providers declared in models.json (including endpoints added through
+ * /connect) are registered with a live /v1/models catalog.
  * The static models stay available as a fallback when the network or key is
  * unavailable, so /model always shows something useful.
  *

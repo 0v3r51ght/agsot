@@ -23,6 +23,7 @@ All notable changes to A.G.S.O.T are documented here.
 - CLI commands: `agsot`, `status`, `restart`, `doctor`, `kill`, `uninstall`,
   `update`.
 - Custom provider catalog entries with live model discovery.
+- `/connect` → **Add a custom endpoint** for any OpenAI-compatible API: saves the base URL, masked API key, and discovered text models to `models.json` and `auth.json` (mode `600`), then exposes them in `/model` immediately.
 - One-line and manual installers, last-good checkpoints, and doctor restore.
 - Evidence-first operating posture with Oversight and Citadel review.
 

@@ -45,7 +45,7 @@ const commands = `export const BUILTIN_SLASH_COMMANDS = [
     { name: "Stop", description: "Stop the agent and all background processes" },
     { name: "thinking", description: "Set reasoning effort", argumentHint: "<none|medium|high>" },
     { name: "model", description: "Select a model", argumentHint: "<provider/model>" },
-    { name: "connect", description: "Connect a provider and configure its API key", argumentHint: "<provider>" },
+    { name: "connect", description: "Connect a provider, add a custom endpoint, or configure an API key", argumentHint: "<provider>" },
 ];`;
 const slashFile = path.join(dist, "core", "slash-commands.js");
 let slash = read(slashFile);
@@ -148,6 +148,236 @@ if (!imV3.includes("AGSOT_PATCH_V3")) {
         // AGSOT_PATCH_V3: accept "none" as the human name for thinking off.
         if (normalized === "none") normalized = "off";`, "thinking none alias");
   write(imFile, imV3);
+}
+
+// ---- AGSOT custom OpenAI-compatible endpoint --------------------------------
+let imCustom = read(imFile);
+if (!imCustom.includes("AGSOT_CUSTOM_ENDPOINT_V1")) {
+  const inputFile = path.join(dist, "modes", "interactive", "components", "extension-input.js");
+  let inputComp = read(inputFile);
+  if (!inputComp.includes("AGSOT_MASKED_INPUT")) {
+    inputComp = replaceOnce(
+      inputComp,
+      `        this.input = new Input();
+        if (opts?.initialValue)`,
+      `        this.input = new Input();
+        // AGSOT_MASKED_INPUT
+        if (opts?.masked) {
+            const realRender = this.input.render.bind(this.input);
+            this.input.render = function (width) {
+                const realValue = this.value;
+                const realCursor = this.cursor;
+                this.value = "•".repeat(realValue.length);
+                this.cursor = realCursor;
+                try {
+                    return realRender(width);
+                }
+                finally {
+                    this.value = realValue;
+                    this.cursor = realCursor;
+                }
+            };
+        }
+        if (opts?.initialValue)`,
+      "masked input support"
+    );
+    write(inputFile, inputComp);
+  }
+  imCustom = replaceOnce(
+    imCustom,
+    `            const input = new ExtensionInputComponent(title, placeholder, (value) => finish(value), () => finish(undefined), { tui: this.ui, timeout: opts?.timeout });`,
+    `            const input = new ExtensionInputComponent(title, placeholder, (value) => finish(value), () => finish(undefined), { tui: this.ui, timeout: opts?.timeout, masked: opts?.masked });`,
+    "masked input option"
+  );
+  imCustom = replaceOnce(
+    imCustom,
+    `        const apiKeyLabel = "Sign in with an API key";
+        const availableAuthTypes = providerOptions`,
+    `        const apiKeyLabel = "Sign in with an API key";
+        // AGSOT_CUSTOM_ENDPOINT_V1
+        const customEndpointLabel = !providerOptions ? "Add a custom endpoint (OpenAI-compatible API)" : undefined;
+        const availableAuthTypes = providerOptions`,
+    "custom endpoint label"
+  );
+  imCustom = replaceOnce(
+    imCustom,
+    `        if (radiusLabel)
+            options.push(radiusLabel);
+        if (options.length === 0) {`,
+    `        if (radiusLabel)
+            options.push(radiusLabel);
+        if (customEndpointLabel)
+            options.push(customEndpointLabel);
+        if (options.length === 0) {`,
+    "custom endpoint option"
+  );
+  imCustom = replaceOnce(
+    imCustom,
+    `                if (radiusOption && option === radiusLabel) {
+                    void this.startProviderLogin(radiusOption, () => this.showLoginAuthTypeSelector());
+                    return;
+                }
+                const authType = option === subscriptionLabel ? "oauth" : "api_key";`,
+    `                if (radiusOption && option === radiusLabel) {
+                    void this.startProviderLogin(radiusOption, () => this.showLoginAuthTypeSelector());
+                    return;
+                }
+                if (customEndpointLabel && option === customEndpointLabel) {
+                    void this.startCustomEndpointFlow(() => this.showLoginAuthTypeSelector());
+                    return;
+                }
+                const authType = option === subscriptionLabel ? "oauth" : "api_key";`,
+    "custom endpoint selection"
+  );
+  const customMethods = `    // AGSOT_CUSTOM_ENDPOINT_V1
+    async startCustomEndpointFlow(onBack) {
+        const modelsPath = path.join(getAgentDir(), "models.json");
+        const ask = async (title, placeholder, masked) => {
+            const value = await this.showExtensionInput(title, placeholder, masked ? { masked: true } : undefined);
+            return value === undefined ? undefined : value.trim();
+        };
+        try {
+            const id = await ask("Custom endpoint: provider ID (letters, numbers, . _ -)", "my-endpoint");
+            if (id === undefined) {
+                onBack?.();
+                return;
+            }
+            if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id)) {
+                this.showError("Invalid provider ID. Use letters, numbers, dots, underscores, or hyphens.");
+                onBack?.();
+                return;
+            }
+            let root = { providers: {} };
+            if (fs.existsSync(modelsPath)) {
+                const raw = fs.readFileSync(modelsPath, "utf8").trim();
+                if (raw) {
+                    try {
+                        root = JSON.parse(raw);
+                    }
+                    catch (error) {
+                        this.showError("Could not parse models.json: " + (error instanceof Error ? error.message : String(error)));
+                        onBack?.();
+                        return;
+                    }
+                }
+            }
+            if (!root || typeof root !== "object")
+                root = { providers: {} };
+            if (!root.providers || typeof root.providers !== "object")
+                root.providers = {};
+            if (root.providers[id]) {
+                const replace = await this.showExtensionConfirm("Custom endpoint", 'Provider ID "' + id + '" already exists. Replace its endpoint configuration?');
+                if (!replace) {
+                    onBack?.();
+                    return;
+                }
+            }
+            let baseUrl = await ask("Custom endpoint " + id + ": base URL", "https://api.example.com/v1");
+            if (baseUrl === undefined) {
+                onBack?.();
+                return;
+            }
+            try {
+                const parsed = new URL(baseUrl);
+                if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
+                    throw new Error("unsupported protocol");
+                baseUrl = baseUrl.replace(/\\/+$/, "");
+            }
+            catch {
+                this.showError("Base URL must start with http:// or https://.");
+                onBack?.();
+                return;
+            }
+            const apiKey = await ask("Custom endpoint " + id + ": API key (hidden)", "sk-...", true);
+            if (apiKey === undefined) {
+                onBack?.();
+                return;
+            }
+            if (!apiKey) {
+                this.showError("API key cannot be empty.");
+                onBack?.();
+                return;
+            }
+            const modelInput = await ask("Custom endpoint " + id + ": model ID (blank to discover)", "model-name");
+            if (modelInput === undefined) {
+                onBack?.();
+                return;
+            }
+            let models;
+            if (modelInput) {
+                models = [{ id: modelInput, name: modelInput.replace(/[-_]/g, " ").replace(/\\b\\w/g, (c) => c.toUpperCase()) }];
+            }
+            else {
+                const candidates = [baseUrl];
+                if (!/\\/v\\d+$/i.test(baseUrl))
+                    candidates.push(baseUrl + "/v1");
+                let data = [];
+                let lastError = "no response";
+                for (const candidate of candidates) {
+                    try {
+                        this.showStatus("Discovering models from " + candidate + "/models ...");
+                        const response = await fetch(candidate + "/models", {
+                            headers: { Accept: "application/json", Authorization: "Bearer " + apiKey },
+                            signal: AbortSignal.timeout(15000),
+                        });
+                        if (!response.ok) {
+                            lastError = "HTTP " + response.status;
+                            continue;
+                        }
+                        const body = await response.json();
+                        const list = Array.isArray(body?.data) ? body.data : Array.isArray(body) ? body : [];
+                        const filtered = list.filter((entry) => typeof entry?.id === "string" && entry.id && !/(image|video|embed|embedding|tts|speech|whisper|audio|rerank)/i.test(entry.id));
+                        if (filtered.length === 0) {
+                            lastError = "no chat models returned";
+                            continue;
+                        }
+                        baseUrl = candidate;
+                        data = filtered.map((entry) => ({
+                            id: entry.id,
+                            name: typeof entry.name === "string" && entry.name ? entry.name : entry.id.replace(/[-_]/g, " ").replace(/\\b\\w/g, (c) => c.toUpperCase()),
+                        }));
+                        break;
+                    }
+                    catch (error) {
+                        lastError = error instanceof Error ? error.message : String(error);
+                    }
+                }
+                if (data.length === 0) {
+                    this.showError("Could not discover models at " + baseUrl + "/models (" + lastError + "). Run /connect again and enter a model ID.");
+                    onBack?.();
+                    return;
+                }
+                models = data;
+            }
+            const displayName = id.replace(/[-_]/g, " ").replace(/\\b\\w/g, (c) => c.toUpperCase());
+            root.providers[id] = {
+                name: displayName,
+                baseUrl,
+                api: "openai-completions",
+                models,
+            };
+            fs.mkdirSync(path.dirname(modelsPath), { recursive: true });
+            const tempModelsPath = modelsPath + ".tmp-" + process.pid;
+            fs.writeFileSync(tempModelsPath, JSON.stringify(root, null, 2) + "\\n", { mode: 0o600 });
+            fs.chmodSync(tempModelsPath, 0o600);
+            fs.renameSync(tempModelsPath, modelsPath);
+            await this.session.modelRuntime.credentials.modify(id, async () => ({ type: "api_key", key: apiKey }));
+            await this.session.modelRuntime.credentials.settled();
+            this.showStatus("Refreshing models for " + id + "...");
+            await this.session.modelRuntime.refresh({ providers: [id], allowNetwork: false });
+            await this.updateAvailableProviderCount();
+            this.footer.invalidate();
+            this.ui.requestRender();
+            const available = this.session.modelRuntime.getAvailableSnapshot().filter((model) => model.provider === id);
+            this.showStatus('Custom endpoint "' + id + '" saved with ' + available.length + " model" + (available.length === 1 ? "" : "s") + ". Use /model to select a model.");
+        }
+        catch (error) {
+            this.showError("Custom endpoint setup failed: " + (error instanceof Error ? error.message : String(error)));
+        }
+    }
+`;
+  imCustom = replaceOnce(imCustom, "    handleDebugCommand() {", customMethods + "    handleDebugCommand() {", "custom endpoint methods");
+  write(imFile, imCustom);
 }
 
 // ---- AGSOT onboarding wording ---------------------------------------------

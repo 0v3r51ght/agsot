@@ -38,6 +38,8 @@ check "tool pack script" "[ -x '$ROOT/scripts/install-tools.sh' ]"
 check "dynamic model discovery extension" "grep -q 'refreshModels' '$ROOT/config/extensions/agsot-models.ts'"
 check "session auto-naming" "grep -q 'before_agent_start' '$ROOT/config/extensions/agsot-session-commands.ts' && grep -q 'titleFrom' '$ROOT/config/extensions/agsot-session-commands.ts'"
 check "README documents live model discovery" "grep -q 'v1/models' '$ROOT/README.md' && grep -qi 'name themselves' '$ROOT/README.md'"
+check "custom endpoint flow in runtime patch" "grep -q 'AGSOT_CUSTOM_ENDPOINT_V1' '$ROOT/scripts/patch-runtime.mjs' && grep -q 'startCustomEndpointFlow' '$ROOT/scripts/patch-runtime.mjs'"
+check "README documents custom endpoint" "grep -q 'Add a custom endpoint' '$ROOT/README.md'"
 
 echo
 echo "Result: $pass passed, $fail failed"

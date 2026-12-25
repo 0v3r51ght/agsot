@@ -15,7 +15,7 @@ blocked before they can reach the model.
 | `/Stop` | Stop the current turn, bash command, compaction, retry, and tracked children. |
 | `/thinking [level]` | Set reasoning effort. Levels depend on the model: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. |
 | `/model` | Select a model. |
-| `/connect` | Connect a provider and configure an API key. |
+| `/connect` | Connect a provider, add a custom endpoint, or configure an API key. |
 | `/mcp` | Show live MCP server status. |
 | `/purge` | Delete every session and start fresh. |
 | `/update` | Update from the repository and reinstall the runtime, preserving config. |
