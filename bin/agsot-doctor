@@ -51,7 +51,9 @@ check() {
      grep -q 'AGSOT_MODEL_BILLING_V1_LIST' "$PKG/dist/cli/list-models.js" 2>/dev/null &&
      grep -q 'AGSOT_MODEL_BILLING_FILTER_V1' "$PKG/dist/cli/list-models.js" 2>/dev/null &&
      grep -q 'AGSOT_MODEL_BILLING_V1_SELECTOR' "$PKG/dist/modes/interactive/components/model-selector.js" 2>/dev/null &&
-     grep -q 'AGSOT_MODEL_BILLING_FILTER_V1' "$PKG/dist/modes/interactive/components/model-selector.js" 2>/dev/null; then
+     grep -q 'AGSOT_MODEL_BILLING_FILTER_V1' "$PKG/dist/modes/interactive/components/model-selector.js" 2>/dev/null &&
+     grep -q 'AGSOT_EMPTY_KEY_DISCONNECT_V1' "$PKG/dist/core/auth-storage.js" 2>/dev/null &&
+     grep -q 'AGSOT_EMPTY_KEY_DISCONNECT_V1' "$PKG/dist/modes/interactive/interactive-mode.js" 2>/dev/null; then
     ok "AGSOT runtime patch"
   else
     bad "runtime patch missing or outdated"
@@ -77,7 +79,7 @@ check() {
   fi
   if [ -f "$AGSOT_HOME/agent/auth.json" ]; then
     chmod 600 "$AGSOT_HOME/agent/auth.json" 2>/dev/null || true
-    if python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if isinstance(d,dict) and len(d)>0 else 1)' "$AGSOT_HOME/agent/auth.json" 2>/dev/null; then
+    if python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d=d if isinstance(d,dict) else {}; d={k:v for k,v in d.items() if not (isinstance(v,dict) and v.get("type")=="api_key" and isinstance(v.get("key"),str) and not v["key"].strip())}; sys.exit(0 if d else 1)' "$AGSOT_HOME/agent/auth.json" 2>/dev/null; then
       ok "provider credentials present"
     else
       note "provider credentials absent or empty (run /connect after launch)"

@@ -53,3 +53,8 @@ Model billing is explicit in both `/model` and `--list-models`: zero-cost models
 show `FREE`, priced models show `PAID`, and models without pricing metadata are
 treated as `PAID`. `agsot --list-models` refreshes configured catalogs first, so
 live custom-provider and built-in models are included.
+
+In `/connect`, submitting an empty or whitespace-only API key disconnects the
+provider: its stored credential is removed and its status becomes
+`not configured`. Existing empty credentials are ignored rather than shown as
+`stored key did not resolve`.

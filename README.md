@@ -8,7 +8,7 @@
 
 Made by **0v3r51ght**
 
-[![Version](https://img.shields.io/badge/version-1.2.0-4ade80?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.1-4ade80?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-CC%20BY%204.0-60a5fa?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-111827?style=flat-square)](#requirements)
 
@@ -156,9 +156,9 @@ Then connect a provider:
 /connect
 ```
 
-Pick **Sign in with an API key**, choose a provider, and paste the key. The key is stored in `~/.agsot/agent/auth.json` with mode `600`.
+Pick **Sign in with an API key**, choose a provider, and paste the key. The key is stored in `~/.agsot/agent/auth.json` with mode `600`. To disconnect a provider, run this again and leave the API key blank: the stored key is removed and the provider shows as **not configured**.
 
-For any OpenAI-compatible API, pick **Add a custom endpoint**. Enter a provider ID, base URL, API key, and optionally a model ID. Leave the model ID blank to discover every chat model from the endpoint's `/models` endpoint. The endpoint is saved to `~/.agsot/agent/models.json`, the key to `auth.json` (mode `600`), and its models appear in `/model` immediately.
+For any OpenAI-compatible API, pick **Add a custom endpoint**. Enter a provider ID, base URL, API key, and optionally a model ID. Leave the model ID blank to discover every chat model from the endpoint's `/models` endpoint. The endpoint is saved to `~/.agsot/agent/models.json`, the key to `auth.json` (mode `600`), and its models appear in `/model` immediately. Leaving the API key blank removes the stored credential and reports the provider as not configured.
 
 For a non-interactive check:
 
@@ -168,7 +168,7 @@ agsot --model <provider>/<model-id> -p "Reply with exactly: AGSOT-OK"
 
 ## Providers
 
-A.G.S.O.T ships with a provider catalog and connects to any supported provider through `/connect`. Add or rotate keys at any time.
+A.G.S.O.T ships with a provider catalog and connects to any supported provider through `/connect`. Add, rotate, or disconnect keys at any time; a blank API key removes the stored credential.
 
 | Provider | Notes |
 |---|---|
@@ -393,6 +393,10 @@ reapplies the runtime guard and verifies the repair.
 ```
 
 Choose **Sign in with an API key** and type the provider name to filter.
+
+**A provider says “stored key did not resolve”**
+
+Run `/connect`, choose **Sign in with an API key**, and submit a blank API key. A blank API key disconnects the provider, removes the stored credential, and reports it as not configured. Existing empty keys are ignored automatically on startup.
 
 **Free OpenCode models are not shown**
 

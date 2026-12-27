@@ -2,6 +2,26 @@
 
 All notable changes to A.G.S.O.T are documented here.
 
+## [1.2.1] - 2026-12-27
+
+### Fixed
+
+- Submitting an empty or whitespace-only API key now disconnects the provider
+  instead of saving an empty credential that showed as "stored key did not
+  resolve". The stored key is removed and the status says the provider is not
+  configured.
+- Existing empty API key entries in `auth.json` are ignored, so those providers
+  immediately show as not configured instead of unresolved. Valid keys for
+  other providers are left untouched.
+- The custom endpoint flow treats a blank API key the same way: it removes the
+  stored credential and reports the provider as not configured.
+
+### Added
+
+- Regression test `tests/runtime-auth.test.mjs` covering blank-key cleanup,
+  disconnect status, stored credential deletion, and preservation of other
+  provider keys.
+
 ## [1.2.0] - 2026-12-27
 
 ### Fixed

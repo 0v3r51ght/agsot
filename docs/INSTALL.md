@@ -58,7 +58,7 @@ agsot status
 agsot doctor
 ```
 
-Expected: version `1.2.0`, Node `v22.23.5` or newer, runtime present, 10 MCP
+Expected: version `1.2.1`, Node `v22.23.5` or newer, runtime present, 10 MCP
 servers, and `AGSOT is healthy`.
 
 ## First run

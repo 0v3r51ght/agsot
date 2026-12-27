@@ -803,6 +803,151 @@ else if (!modelSelectorBilling.includes("AGSOT_MODEL_BILLING_FILTER_V1")) {
   write(modelSelectorFile, modelSelectorBilling);
 }
 
+// ---- blank API key disconnects provider ------------------------------------
+const authStorageFile = path.join(dist, "core", "auth-storage.js");
+let authStorageJs = read(authStorageFile);
+if (!authStorageJs.includes("AGSOT_EMPTY_KEY_DISCONNECT_V1")) {
+  authStorageJs = replaceOnce(
+    authStorageJs,
+    `    parseStorageData(content) {
+        if (!content) {
+            return {};
+        }
+        return JSON.parse(stripBom(content));
+    }`,
+    `    parseStorageData(content) {
+        if (!content) {
+            return {};
+        }
+        const data = JSON.parse(stripBom(content));
+        if (!data || typeof data !== "object" || Array.isArray(data)) {
+            return data;
+        }
+        // AGSOT_EMPTY_KEY_DISCONNECT_V1: a blank API key means disconnected, not unresolved.
+        return Object.fromEntries(Object.entries(data).filter(([, value]) => !(value?.type === "api_key" && typeof value.key === "string" && value.key.trim() === "")));
+    }`,
+    "auth storage blank key filter"
+  );
+  authStorageJs = replaceOnce(
+    authStorageJs,
+    `            const value = credential;
+            if (value.type === "api_key") {`,
+    `            const value = credential;
+            // AGSOT_EMPTY_KEY_DISCONNECT_V1: ignore stored blank API keys.
+            if (value.type === "api_key" && typeof value.key === "string" && value.key.trim() === "") {
+                delete parsed[providerId];
+                continue;
+            }
+            if (value.type === "api_key") {`,
+    "read-only auth storage blank key filter"
+  );
+  authStorageJs = replaceOnce(
+    authStorageJs,
+    `        const data = JSON.parse(stripBom(readFileSync(normalizePath(authPath), "utf-8")));
+        return data[providerId];`,
+    `        const data = JSON.parse(stripBom(readFileSync(normalizePath(authPath), "utf-8")));
+        const credential = data[providerId];
+        // AGSOT_EMPTY_KEY_DISCONNECT_V1: a blank API key means disconnected.
+        if (credential?.type === "api_key" && typeof credential.key === "string" && credential.key.trim() === "") {
+            return undefined;
+        }
+        return credential;`,
+    "read stored blank key filter"
+  );
+  write(authStorageFile, authStorageJs);
+}
+
+const disconnectHelper = `    async agsotDisconnectProvider(providerId, providerName) {
+        // AGSOT_EMPTY_KEY_DISCONNECT_V1: blank key input removes stored credentials.
+        try {
+            await this.session.modelRuntime.logout(providerId, { signal: AbortSignal.timeout(15_000) });
+            this.updateAvailableProviderCount();
+            this.footer.invalidate();
+            const authStatus = this.session.modelRuntime.getProviderAuthStatus(providerId);
+            if (authStatus?.configured) {
+                this.showStatus(\`Removed stored API key for \${providerName}. Still configured via \${authStatus.source ?? "other configuration"}.\`);
+            }
+            else {
+                this.showStatus(\`\${providerName} is not configured.\`);
+            }
+        }
+        catch (error) {
+            const errorMsg = error instanceof Error ? error.message : String(error);
+            this.showError(\`Failed to disconnect \${providerName}: \${errorMsg}\`);
+        }
+        finally {
+            this.ui.requestRender();
+        }
+    }
+`;
+
+let interactiveModeJs = read(imFile);
+if (!interactiveModeJs.includes("AGSOT_EMPTY_KEY_DISCONNECT_V1")) {
+  interactiveModeJs = replaceOnce(
+    interactiveModeJs,
+    `    async showApiKeyLoginDialog(providerId, providerName, onBack) {`,
+    `${disconnectHelper}    async showApiKeyLoginDialog(providerId, providerName, onBack) {`,
+    "empty key disconnect helper"
+  );
+  interactiveModeJs = replaceOnce(
+    interactiveModeJs,
+    `            else if (errorMsg === "Login cancelled") {
+                onBack?.();
+            }
+            else {
+                this.showError(\`Failed to save API key for \${providerName}: \${errorMsg}\`);
+            }`,
+    `            else if (errorMsg === "Login cancelled") {
+                onBack?.();
+            }
+            else if (errorMsg === "AGSOT_EMPTY_API_KEY") {
+                // AGSOT_EMPTY_KEY_DISCONNECT_V1: blank input disconnects instead of erroring.
+                await this.agsotDisconnectProvider(providerId, providerName);
+            }
+            else {
+                this.showError(\`Failed to save API key for \${providerName}: \${errorMsg}\`);
+            }`,
+    "empty key disconnect dialog handling"
+  );
+  interactiveModeJs = replaceOnce(
+    interactiveModeJs,
+    `            await this.session.modelRuntime.login(providerId, method, {
+                signal: dialog.signal,
+                prompt: (prompt) => this.showAuthPrompt(dialog, prompt, providerId),
+                notify: (event) => this.notifyAuthDialog(dialog, event),
+            }, { getDeviceId: () => this.settingsManager.getOrCreateDeviceId() });`,
+    `            await this.session.modelRuntime.login(providerId, method, {
+                signal: dialog.signal,
+                prompt: async (prompt) => {
+                    const response = await this.showAuthPrompt(dialog, prompt, providerId);
+                    // AGSOT_EMPTY_KEY_DISCONNECT_V1: blank key input disconnects instead of saving an empty key.
+                    if (method === "api_key" && prompt?.type === "secret" && typeof response === "string" && response.trim() === "") {
+                        throw new Error("AGSOT_EMPTY_API_KEY");
+                    }
+                    return response;
+                },
+                notify: (event) => this.notifyAuthDialog(dialog, event),
+            }, { getDeviceId: () => this.settingsManager.getOrCreateDeviceId() });`,
+    "empty key disconnect login guard"
+  );
+  interactiveModeJs = replaceOnce(
+    interactiveModeJs,
+    `            if (!apiKey) {
+                this.showError("API key cannot be empty.");
+                onBack?.();
+                return;
+            }`,
+    `            if (!apiKey) {
+                // AGSOT_EMPTY_KEY_DISCONNECT_V1: blank key removes the provider credential.
+                await this.agsotDisconnectProvider(id, id);
+                onBack?.();
+                return;
+            }`,
+    "custom endpoint blank key disconnect"
+  );
+  write(imFile, interactiveModeJs);
+}
+
 // ---- marker ----------------------------------------------------------------
-write(path.join(home, "runtime", ".agsot-patch"), `agsot-runtime-patch=1.8.0\nagsot-toolcall-guard=1\nagsot-model-billing=1\npatched=${new Date().toISOString()}\n`);
-console.log("AGSOT runtime patched: rebrand + 12 commands + /clear + /Stop + /connect + tool-call recovery + FREE/PAID model billing");
+write(path.join(home, "runtime", ".agsot-patch"), `agsot-runtime-patch=1.8.0\nagsot-toolcall-guard=1\nagsot-model-billing=1\nagsot-empty-key-disconnect=1\npatched=${new Date().toISOString()}\n`);
+console.log("AGSOT runtime patched: rebrand + 12 commands + /clear + /Stop + /connect + tool-call recovery + FREE/PAID model billing + blank key disconnect");

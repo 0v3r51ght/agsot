@@ -18,7 +18,7 @@ case "$cmd" in
     exec "$AGSOT_HOME/bin/agsot-$cmd" "$@"
     ;;
   version|--version|-v)
-    cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo "1.2.0"
+    cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo "1.2.1"
     exit 0
     ;;
   help|--help|-h)

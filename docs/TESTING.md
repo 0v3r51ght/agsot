@@ -11,9 +11,11 @@ bash -n bin/agsot bin/agsot-doctor bin/agsot-status bin/agsot-kill bin/agsot-res
 node --check scripts/patch-runtime.mjs
 node --check scripts/repair-sessions.mjs
 node --check tests/runtime-models.test.mjs
+node --check tests/runtime-auth.test.mjs
 bash tests/smoke.sh
 node tests/runtime-guard.test.mjs
 node tests/runtime-models.test.mjs
+node tests/runtime-auth.test.mjs
 agsot --list-models
 agsot --list-models free
 agsot --help
@@ -44,6 +46,17 @@ paid, unpriced, and image entries, then verifies:
   show `PAID`;
 - image models stay out of the chat list;
 - `--list-models free` and `--list-models paid` filter by billing label.
+
+It prints `SKIP` when no installed runtime is found.
+
+`tests/runtime-auth.test.mjs` verifies the blank-API-key disconnect behavior
+against the installed runtime:
+
+- a stored blank key is ignored, so the provider reports `not configured`
+  rather than an unresolved stored credential;
+- submitting a blank or whitespace-only key is rejected before saving, removes
+  the stored credential, and reports the provider as not configured;
+- other providers' valid stored keys are preserved.
 
 It prints `SKIP` when no installed runtime is found.
 
