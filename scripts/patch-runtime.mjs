@@ -618,7 +618,14 @@ export async function listModels(modelRuntime, searchPattern, signal) {
         filteredModels = fuzzyFilter(models, searchPattern, (m) => \`\${m.provider} \${m.id}\`);
     }`,
     `    if (searchPattern) {
-        filteredModels = fuzzyFilter(models, searchPattern, (m) => \`\${m.provider} \${m.id} \${m.name ?? ""} \${agsotModelBilling(m)}\`);
+        // AGSOT_MODEL_BILLING_FILTER_V1: free/paid filter strictly by billing label
+        const billingQuery = searchPattern.trim().toLowerCase();
+        if (billingQuery === "free" || billingQuery === "paid") {
+            filteredModels = models.filter((m) => agsotModelBilling(m) === billingQuery);
+        }
+        else {
+            filteredModels = fuzzyFilter(models, searchPattern, (m) => \`\${m.provider} \${m.id} \${m.name ?? ""} \${agsotModelBilling(m)}\`);
+        }
     }`,
     "list models search text"
   );
@@ -725,6 +732,49 @@ export async function listModels(modelRuntime, searchPattern, signal) {
   );
   write(listModelsFile, listModelsJs);
 }
+else if (!listModelsJs.includes("AGSOT_MODEL_BILLING_FILTER_V1")) {
+  listModelsJs = replaceOnce(
+    listModelsJs,
+    `    if (searchPattern) {
+        filteredModels = fuzzyFilter(models, searchPattern, (m) => \`\${m.provider} \${m.id} \${m.name ?? ""} \${agsotModelBilling(m)}\`);
+    }`,
+    `    if (searchPattern) {
+        // AGSOT_MODEL_BILLING_FILTER_V1: free/paid filter strictly by billing label
+        const billingQuery = searchPattern.trim().toLowerCase();
+        if (billingQuery === "free" || billingQuery === "paid") {
+            filteredModels = models.filter((m) => agsotModelBilling(m) === billingQuery);
+        }
+        else {
+            filteredModels = fuzzyFilter(models, searchPattern, (m) => \`\${m.provider} \${m.id} \${m.name ?? ""} \${agsotModelBilling(m)}\`);
+        }
+    }`,
+    "list models strict billing filter"
+  );
+  write(listModelsFile, listModelsJs);
+}
+
+const selectorOriginalFilter = `    filterModels(query, preferredModel) {
+        if (query) {
+            const filtered = fuzzyFilter(this.activeModels, query, (item) => {
+                const defaultText = this.isDefaultModel(item.model) ? " default" : "";
+                return \`\${getModelSelectorSearchText({ id: item.id, provider: item.provider, name: item.model.name })}\${defaultText}\`;
+            });`;
+const selectorBillingFilter = `    filterModels(query, preferredModel) {
+        if (query) {
+            // AGSOT_MODEL_BILLING_FILTER_V1: free/paid filter strictly by billing label
+            const billingQuery = query.trim().toLowerCase();
+            const filtered = billingQuery === "free" || billingQuery === "paid"
+                ? this.activeModels.filter((item) => agsotModelBilling(item.model) === billingQuery)
+                : fuzzyFilter(this.activeModels, query, (item) => {
+                    const defaultText = this.isDefaultModel(item.model) ? " default" : "";
+                    return \`\${getModelSelectorSearchText({ id: item.id, provider: item.provider, name: item.model.name })} \${agsotModelBilling(item.model)}\${defaultText}\`;
+                });`;
+const selectorV1Filter = `    filterModels(query, preferredModel) {
+        if (query) {
+            const filtered = fuzzyFilter(this.activeModels, query, (item) => {
+                const defaultText = this.isDefaultModel(item.model) ? " default" : "";
+                return \`\${getModelSelectorSearchText({ id: item.id, provider: item.provider, name: item.model.name })} \${agsotModelBilling(item.model)}\${defaultText}\`;
+            });`;
 
 let modelSelectorBilling = read(modelSelectorFile);
 if (!modelSelectorBilling.includes("AGSOT_MODEL_BILLING_V1_SELECTOR")) {
@@ -736,12 +786,7 @@ if (!modelSelectorBilling.includes("AGSOT_MODEL_BILLING_V1_SELECTOR")) {
 ${billingHelper}`,
     "model selector helper"
   );
-  modelSelectorBilling = replaceOnce(
-    modelSelectorBilling,
-    `                return \`\${getModelSelectorSearchText({ id: item.id, provider: item.provider, name: item.model.name })}\${defaultText}\`;`,
-    `                return \`\${getModelSelectorSearchText({ id: item.id, provider: item.provider, name: item.model.name })} \${agsotModelBilling(item.model)}\${defaultText}\`;`,
-    "model selector search text"
-  );
+  modelSelectorBilling = replaceOnce(modelSelectorBilling, selectorOriginalFilter, selectorBillingFilter, "model selector billing filter");
   modelSelectorBilling = replaceOnce(
     modelSelectorBilling,
     `            const providerBadge = theme.fg("muted", \`[\${item.provider}]\`);
@@ -751,6 +796,10 @@ ${billingHelper}`,
             const line = \`\${cursor}\${currentMarker}\${modelText}\${nameText} \${billingBadge} \${providerBadge}\${defaultBadge}\`;`,
     "model selector billing badge"
   );
+  write(modelSelectorFile, modelSelectorBilling);
+}
+else if (!modelSelectorBilling.includes("AGSOT_MODEL_BILLING_FILTER_V1")) {
+  modelSelectorBilling = replaceOnce(modelSelectorBilling, selectorV1Filter, selectorBillingFilter, "model selector strict billing filter");
   write(modelSelectorFile, modelSelectorBilling);
 }
 

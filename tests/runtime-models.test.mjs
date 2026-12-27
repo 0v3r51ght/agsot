@@ -19,7 +19,7 @@ if (!fs.existsSync(cli)) {
 const selector = path.resolve(path.dirname(cli), "modes/interactive/components/model-selector.js");
 assert.ok(fs.existsSync(selector), "runtime model selector is missing");
 const selectorSource = fs.readFileSync(selector, "utf8");
-assert.ok(selectorSource.includes("AGSOT_MODEL_BILLING_V1_SELECTOR") && selectorSource.includes("[FREE]") && selectorSource.includes("[PAID]"), "runtime model selector is not patched with FREE/PAID labels");
+assert.ok(selectorSource.includes("AGSOT_MODEL_BILLING_V1_SELECTOR") && selectorSource.includes("AGSOT_MODEL_BILLING_FILTER_V1") && selectorSource.includes("[FREE]") && selectorSource.includes("[PAID]"), "runtime model selector is not patched with FREE/PAID labels");
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agsot-models-"));
 const agentDir = path.join(tmp, "agent");
@@ -74,7 +74,7 @@ fs.writeFileSync(
   path.join(agentDir, "models.json"),
   JSON.stringify({
     providers: {
-      mock: {
+      refuseless: {
         baseUrl: `http://127.0.0.1:${port}/v1`,
         api: "openai-completions",
         models: [{
@@ -89,7 +89,7 @@ fs.writeFileSync(
     },
   }, null, 2)
 );
-fs.writeFileSync(path.join(agentDir, "auth.json"), JSON.stringify({ mock: { type: "api_key", key: "mock-test-key" } }));
+fs.writeFileSync(path.join(agentDir, "auth.json"), JSON.stringify({ refuseless: { type: "api_key", key: "mock-test-key" } }));
 fs.chmodSync(path.join(agentDir, "auth.json"), 0o600);
 
 const env = { ...process.env, HOME: tmp, AGSOT_HOME: path.join(tmp, ".agsot"), PI_SKIP_VERSION_CHECK: "1" };
@@ -139,6 +139,7 @@ try {
   const all = parseRows(await runList());
   const byId = new Map(all.map((row) => [row.model, row]));
   assert.ok(catalogHits > 0, "live /models catalog was not fetched");
+  assert.ok(all.every((row) => row.provider === "refuseless"), "models must come from the configured provider");
   assert.equal(byId.get("mock-free")?.billing, "FREE", "zero-cost model must be FREE");
   assert.equal(byId.get("mock-paid")?.billing, "PAID", "priced model must be PAID");
   assert.equal(byId.get("mock-unpriced")?.billing, "PAID", "unpriced model must be PAID");
