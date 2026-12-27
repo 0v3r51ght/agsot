@@ -13,6 +13,9 @@ import path from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 
+type Billing = "free" | "paid";
+type ModelCost = { input: number; output: number; cacheRead: number; cacheWrite: number };
+
 type StaticModel = {
   id: string;
   name?: string;
@@ -21,7 +24,8 @@ type StaticModel = {
   input?: ("text" | "image")[];
   contextWindow?: number;
   maxTokens?: number;
-  cost?: { input: number; output: number; cacheRead: number; cacheWrite: number };
+  cost?: ModelCost;
+  agsotBilling?: Billing;
 };
 
 function pretty(id: string): string {
@@ -44,7 +48,34 @@ function isChatModel(id: string): boolean {
   return !/(image|video|embed|embedding|tts|speech|whisper|audio|rerank)/i.test(id);
 }
 
+function billingForCost(cost?: ModelCost): Billing {
+  if (!cost) return "paid";
+  const values = [cost.input, cost.output, cost.cacheRead, cost.cacheWrite].map(Number);
+  if (!values.every((value) => Number.isFinite(value) && value >= 0)) return "paid";
+  return values.some((value) => value > 0) ? "paid" : "free";
+}
+
+function pricingFrom(raw: any): { cost: ModelCost; billing: Billing } | undefined {
+  const pricing = raw?.pricing && typeof raw.pricing === "object" ? raw.pricing : undefined;
+  const rawCost = raw?.cost && typeof raw.cost === "object" ? raw.cost : undefined;
+  let values: any[];
+  if (pricing && pricing.input_per_m !== undefined && pricing.output_per_m !== undefined) {
+    values = [pricing.input_per_m, pricing.output_per_m, pricing.cached_input_per_m ?? 0, pricing.cache_write_per_m ?? 0];
+  } else if (rawCost && rawCost.input !== undefined && rawCost.output !== undefined) {
+    values = [rawCost.input, rawCost.output, rawCost.cacheRead ?? rawCost.cache_read ?? 0, rawCost.cacheWrite ?? rawCost.cache_write ?? 0];
+  } else {
+    return undefined;
+  }
+  const nums = values.map(Number);
+  if (!nums.every((value) => Number.isFinite(value) && value >= 0)) return undefined;
+  return {
+    cost: { input: nums[0], output: nums[1], cacheRead: nums[2], cacheWrite: nums[3] },
+    billing: nums.some((value) => value > 0) ? "paid" : "free",
+  };
+}
+
 function toConfig(model: StaticModel): any {
+  const cost = model.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
   return {
     id: model.id,
     name: model.name || pretty(model.id),
@@ -53,7 +84,8 @@ function toConfig(model: StaticModel): any {
     input: model.input ?? ["text"],
     contextWindow: model.contextWindow ?? 128000,
     maxTokens: model.maxTokens ?? 16384,
-    cost: model.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    cost,
+    agsotBilling: model.agsotBilling ?? billingForCost(model.cost),
   };
 }
 
@@ -95,6 +127,9 @@ function withDiscovered(staticModels: StaticModel[], data: any[]): StaticModel[]
     const efforts: string[] = Array.isArray(raw?.reasoning_efforts) ? raw.reasoning_efforts : [];
     const reasoning = supportsReasoning(id, efforts, old);
     const map = old?.thinkingLevelMap ?? thinkingMap(id, efforts);
+    const pricing = pricingFrom(raw);
+    const cost = pricing?.cost ?? old?.cost;
+    const billing = pricing?.billing ?? old?.agsotBilling ?? billingForCost(cost);
     byId.set(id, {
       ...(old ?? {}),
       id,
@@ -104,7 +139,8 @@ function withDiscovered(staticModels: StaticModel[], data: any[]): StaticModel[]
       input: vision ? ["text", "image"] : (old?.input ?? ["text"]),
       contextWindow: Number(raw?.context_length) || old?.contextWindow || 524288,
       maxTokens: Number(raw?.max_output_tokens) || old?.maxTokens || 65536,
-      cost: old?.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      ...(cost ? { cost } : {}),
+      agsotBilling: billing,
     });
   }
   return [...byId.values()];

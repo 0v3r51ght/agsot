@@ -10,8 +10,12 @@ bash -n install.sh
 bash -n bin/agsot bin/agsot-doctor bin/agsot-status bin/agsot-kill bin/agsot-restart bin/agsot-uninstall bin/agsot-update bin/agsot-repair
 node --check scripts/patch-runtime.mjs
 node --check scripts/repair-sessions.mjs
+node --check tests/runtime-models.test.mjs
 bash tests/smoke.sh
 node tests/runtime-guard.test.mjs
+node tests/runtime-models.test.mjs
+agsot --list-models
+agsot --list-models free
 agsot --help
 agsot --version
 agsot status
@@ -31,6 +35,18 @@ runtime. It starts a local mock OpenAI-compatible server and verifies:
 
 It prints `SKIP` when no installed runtime is found.
 
+`tests/runtime-models.test.mjs` is an end-to-end check against the installed
+runtime. It starts a local mock provider whose `/v1/models` returns free,
+paid, unpriced, and image entries, then verifies:
+
+- `--list-models` refreshes the live catalog and includes static fallback models;
+- zero-cost models show `FREE`, priced models show `PAID`, and unpriced models
+  show `PAID`;
+- image models stay out of the chat list;
+- `--list-models free` and `--list-models paid` filter by billing label.
+
+It prints `SKIP` when no installed runtime is found.
+
 ## Interactive checks
 
 | Area | Test | Expected |
@@ -45,9 +61,9 @@ It prints `SKIP` when no installed runtime is found.
 | `/Stop` | run `!sleep 30`, then `/Stop` | command cancelled, "all operations stopped" |
 | `/thinking` | select medium | footer shows thinking medium |
 | `/thinking none` | run command | thinking off |
-| `/model` | open selector | configured default and live provider models listed |
+| `/model` | open selector | configured default and all live provider models listed, each with `[FREE]` or `[PAID]`; search `free` / `paid` filters |
 | `/connect` | search for a provider | provider listed as not configured |
-| `/connect` (custom) | **Add a custom endpoint**, enter ID, URL, key, blank model ID | models discovered, saved, listed in `/model` |
+| `/connect` (custom) | **Add a custom endpoint**, enter ID, URL, key, blank model ID | models discovered, saved, listed in `/model` with `FREE`/`PAID` labels |
 | `/model` (custom) | select custom model and prompt | response comes from the custom endpoint |
 | `/mcp` | open manager | 10 servers connected |
 | `/update` | run after release | source/runtime updated, config preserved |

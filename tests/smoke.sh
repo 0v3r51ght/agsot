@@ -12,7 +12,7 @@ bad() { printf "  \033[31mFAIL\033[0m %s\n" "$*"; fail=$((fail+1)); }
 check() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else bad "$1"; fi; }
 
 echo "AGSOT SMOKE TESTS"
-check "VERSION is 1.1.0" "[ \"\$(cat '$ROOT/VERSION')\" = 1.1.0 ]"
+check "VERSION is 1.2.0" "[ \"\$(cat '$ROOT/VERSION')\" = 1.2.0 ]"
 check "package version matches VERSION" "python3 -c 'import json,sys;assert json.load(open(sys.argv[1]))[\"version\"]==open(sys.argv[2]).read().strip()' '$ROOT/package.json' '$ROOT/VERSION'"
 check "installer syntax" "bash -n '$ROOT/install.sh'"
 for f in "$ROOT"/bin/agsot*; do
@@ -21,6 +21,7 @@ done
 check "patch script syntax" "$NODE_BIN --check '$ROOT/scripts/patch-runtime.mjs'"
 check "repair script syntax" "$NODE_BIN --check '$ROOT/scripts/repair-sessions.mjs'"
 check "runtime guard test syntax" "$NODE_BIN --check '$ROOT/tests/runtime-guard.test.mjs'"
+check "runtime models test syntax" "$NODE_BIN --check '$ROOT/tests/runtime-models.test.mjs'"
 check "agsot-repair executable" "[ -x '$ROOT/bin/agsot-repair' ]"
 check "settings.json parses" "python3 -c 'import json,sys;json.load(open(sys.argv[1]))' '$ROOT/config/settings.json'"
 check "models.json parses" "python3 -c 'import json,sys;json.load(open(sys.argv[1]))' '$ROOT/config/models.json'"
@@ -40,6 +41,7 @@ check "HexStrike MCP configured" "grep -q 'agsot-hexstrike-mcp' '$ROOT/config/mc
 check "HexStrike documented" "grep -qi 'HexStrike' '$ROOT/README.md'"
 check "tool pack script" "[ -x '$ROOT/scripts/install-tools.sh' ]"
 check "dynamic model discovery extension" "grep -q 'refreshModels' '$ROOT/config/extensions/agsot-models.ts'"
+check "model pricing parsed by extension" "grep -q 'pricingFrom' '$ROOT/config/extensions/agsot-models.ts' && grep -q 'agsotBilling' '$ROOT/config/extensions/agsot-models.ts'"
 check "session auto-naming" "grep -q 'before_agent_start' '$ROOT/config/extensions/agsot-session-commands.ts' && grep -q 'titleFrom' '$ROOT/config/extensions/agsot-session-commands.ts'"
 check "README documents live model discovery" "grep -q 'v1/models' '$ROOT/README.md' && grep -qi 'name themselves' '$ROOT/README.md'"
 check "custom endpoint flow in runtime patch" "grep -q 'AGSOT_CUSTOM_ENDPOINT_V1' '$ROOT/scripts/patch-runtime.mjs' && grep -q 'startCustomEndpointFlow' '$ROOT/scripts/patch-runtime.mjs'"
@@ -48,6 +50,9 @@ check "malformed tool-call stream guard in runtime patch" "grep -q 'AGSOT_TOOLCA
 check "malformed tool-call replay guard in runtime patch" "grep -q 'AGSOT_TOOLCALL_GUARD_V1_TRANSFORM' '$ROOT/scripts/patch-runtime.mjs'"
 check "session repair documented and routed" "grep -q 'agsot repair' '$ROOT/README.md' && grep -q 'repair)' '$ROOT/bin/agsot' && grep -q 'repair-sessions.mjs' '$ROOT/install.sh' && grep -q 'repair-sessions.mjs' '$ROOT/bin/agsot-doctor'"
 check "runtime guard markers in doctor" "grep -q 'AGSOT_TOOLCALL_GUARD_V1_OPENAI' '$ROOT/bin/agsot-doctor' && grep -q 'session history' '$ROOT/bin/agsot-doctor'"
+check "model billing markers in runtime patch" "grep -q 'AGSOT_MODEL_BILLING_V1_LIST' '$ROOT/scripts/patch-runtime.mjs' && grep -q 'AGSOT_MODEL_BILLING_V1_SELECTOR' '$ROOT/scripts/patch-runtime.mjs'"
+check "model billing markers in doctor" "grep -q 'AGSOT_MODEL_BILLING_V1_LIST' '$ROOT/bin/agsot-doctor' && grep -q 'AGSOT_MODEL_BILLING_V1_SELECTOR' '$ROOT/bin/agsot-doctor'"
+check "README documents FREE/PAID billing" "grep -q 'FREE' '$ROOT/README.md' && grep -q 'PAID' '$ROOT/README.md' && grep -q 'agsot --list-models' '$ROOT/README.md'"
 check "HexStrike log rotation" "grep -q 'rotate_log' '$ROOT/bin/agsot-hexstrike'"
 check "updater uses atomic installer source swap" "! grep -q 'cp -a.*src' '$ROOT/bin/agsot-update' && grep -q 'install.sh' '$ROOT/bin/agsot-update'"
 

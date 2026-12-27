@@ -573,6 +573,187 @@ if (!transformMessages.includes("AGSOT_TOOLCALL_GUARD_V1_TRANSFORM")) {
   write(transformMessagesFile, transformMessages);
 }
 
+// ---- AGSOT model billing labels --------------------------------------------
+const billingHelper = `function agsotModelBilling(model) {
+    if (model && (model.agsotBilling === "free" || model.agsotBilling === "paid"))
+        return model.agsotBilling;
+    const cost = model && model.cost;
+    if (cost && typeof cost === "object" && cost.input !== undefined && cost.output !== undefined) {
+        const values = [cost.input, cost.output, cost.cacheRead ?? 0, cost.cacheWrite ?? 0].map(Number);
+        if (values.every((value) => Number.isFinite(value) && value >= 0))
+            return values.some((value) => value > 0) ? "paid" : "free";
+    }
+    return "paid";
+}`;
+
+const listModelsFile = path.join(dist, "cli", "list-models.js");
+let listModelsJs = read(listModelsFile);
+if (!listModelsJs.includes("AGSOT_MODEL_BILLING_V1_LIST")) {
+  listModelsJs = replaceOnce(
+    listModelsJs,
+    `/**
+ * List available models, optionally filtered by search pattern
+ */
+export async function listModels(modelRuntime, searchPattern, signal) {
+    const models = [...(await modelRuntime.getAvailable(undefined, { signal }))];`,
+    `// AGSOT_MODEL_BILLING_V1_LIST
+${billingHelper}
+/**
+ * List available models, optionally filtered by search pattern
+ */
+export async function listModels(modelRuntime, searchPattern, signal) {
+    // Refresh configured catalogs so live provider models are included.
+    try {
+        await modelRuntime.refresh({ signal });
+    }
+    catch {
+        // Fall back to cached/static models when a catalog cannot refresh.
+    }
+    const models = [...(await modelRuntime.getAvailable(undefined, { signal }))];`,
+    "list models helper"
+  );
+  listModelsJs = replaceOnce(
+    listModelsJs,
+    `    if (searchPattern) {
+        filteredModels = fuzzyFilter(models, searchPattern, (m) => \`\${m.provider} \${m.id}\`);
+    }`,
+    `    if (searchPattern) {
+        filteredModels = fuzzyFilter(models, searchPattern, (m) => \`\${m.provider} \${m.id} \${m.name ?? ""} \${agsotModelBilling(m)}\`);
+    }`,
+    "list models search text"
+  );
+  listModelsJs = replaceOnce(
+    listModelsJs,
+    `    const rows = filteredModels.map((m) => ({
+        provider: m.provider,
+        model: m.id,
+        context: formatTokenCount(m.contextWindow),
+        maxOut: formatTokenCount(m.maxTokens),
+        thinking: m.reasoning ? "yes" : "no",
+        images: m.input.includes("image") ? "yes" : "no",
+    }));
+    const headers = {
+        provider: "provider",
+        model: "model",
+        context: "context",
+        maxOut: "max-out",
+        thinking: "thinking",
+        images: "images",
+    };
+    const widths = {
+        provider: Math.max(headers.provider.length, ...rows.map((r) => r.provider.length)),
+        model: Math.max(headers.model.length, ...rows.map((r) => r.model.length)),
+        context: Math.max(headers.context.length, ...rows.map((r) => r.context.length)),
+        maxOut: Math.max(headers.maxOut.length, ...rows.map((r) => r.maxOut.length)),
+        thinking: Math.max(headers.thinking.length, ...rows.map((r) => r.thinking.length)),
+        images: Math.max(headers.images.length, ...rows.map((r) => r.images.length)),
+    };
+    // Print header
+    const headerLine = [
+        headers.provider.padEnd(widths.provider),
+        headers.model.padEnd(widths.model),
+        headers.context.padEnd(widths.context),
+        headers.maxOut.padEnd(widths.maxOut),
+        headers.thinking.padEnd(widths.thinking),
+        headers.images.padEnd(widths.images),
+    ].join("  ");
+    console.log(headerLine);
+    // Print rows
+    for (const row of rows) {
+        const line = [
+            row.provider.padEnd(widths.provider),
+            row.model.padEnd(widths.model),
+            row.context.padEnd(widths.context),
+            row.maxOut.padEnd(widths.maxOut),
+            row.thinking.padEnd(widths.thinking),
+            row.images.padEnd(widths.images),
+        ].join("  ");
+        console.log(line);
+    }`,
+    `    const rows = filteredModels.map((m) => ({
+        provider: m.provider,
+        model: m.id,
+        billing: agsotModelBilling(m).toUpperCase(),
+        context: formatTokenCount(m.contextWindow),
+        maxOut: formatTokenCount(m.maxTokens),
+        thinking: m.reasoning ? "yes" : "no",
+        images: m.input.includes("image") ? "yes" : "no",
+    }));
+    const headers = {
+        provider: "provider",
+        model: "model",
+        billing: "billing",
+        context: "context",
+        maxOut: "max-out",
+        thinking: "thinking",
+        images: "images",
+    };
+    const widths = {
+        provider: Math.max(headers.provider.length, ...rows.map((r) => r.provider.length)),
+        model: Math.max(headers.model.length, ...rows.map((r) => r.model.length)),
+        billing: Math.max(headers.billing.length, ...rows.map((r) => r.billing.length)),
+        context: Math.max(headers.context.length, ...rows.map((r) => r.context.length)),
+        maxOut: Math.max(headers.maxOut.length, ...rows.map((r) => r.maxOut.length)),
+        thinking: Math.max(headers.thinking.length, ...rows.map((r) => r.thinking.length)),
+        images: Math.max(headers.images.length, ...rows.map((r) => r.images.length)),
+    };
+    // Print header
+    const headerLine = [
+        headers.provider.padEnd(widths.provider),
+        headers.model.padEnd(widths.model),
+        headers.billing.padEnd(widths.billing),
+        headers.context.padEnd(widths.context),
+        headers.maxOut.padEnd(widths.maxOut),
+        headers.thinking.padEnd(widths.thinking),
+        headers.images.padEnd(widths.images),
+    ].join("  ");
+    console.log(headerLine);
+    // Print rows
+    for (const row of rows) {
+        const line = [
+            row.provider.padEnd(widths.provider),
+            row.model.padEnd(widths.model),
+            row.billing.padEnd(widths.billing),
+            row.context.padEnd(widths.context),
+            row.maxOut.padEnd(widths.maxOut),
+            row.thinking.padEnd(widths.thinking),
+            row.images.padEnd(widths.images),
+        ].join("  ");
+        console.log(line);
+    }`,
+    "list models billing column"
+  );
+  write(listModelsFile, listModelsJs);
+}
+
+let modelSelectorBilling = read(modelSelectorFile);
+if (!modelSelectorBilling.includes("AGSOT_MODEL_BILLING_V1_SELECTOR")) {
+  modelSelectorBilling = replaceOnce(
+    modelSelectorBilling,
+    `const MAX_VISIBLE = 10;`,
+    `const MAX_VISIBLE = 10;
+// AGSOT_MODEL_BILLING_V1_SELECTOR
+${billingHelper}`,
+    "model selector helper"
+  );
+  modelSelectorBilling = replaceOnce(
+    modelSelectorBilling,
+    `                return \`\${getModelSelectorSearchText({ id: item.id, provider: item.provider, name: item.model.name })}\${defaultText}\`;`,
+    `                return \`\${getModelSelectorSearchText({ id: item.id, provider: item.provider, name: item.model.name })} \${agsotModelBilling(item.model)}\${defaultText}\`;`,
+    "model selector search text"
+  );
+  modelSelectorBilling = replaceOnce(
+    modelSelectorBilling,
+    `            const providerBadge = theme.fg("muted", \`[\${item.provider}]\`);
+            const line = \`\${cursor}\${currentMarker}\${modelText}\${nameText} \${providerBadge}\${defaultBadge}\`;`,
+    `            const providerBadge = theme.fg("muted", \`[\${item.provider}]\`);
+            const billingBadge = agsotModelBilling(item.model) === "free" ? theme.fg("success", "[FREE]") : theme.fg("muted", "[PAID]");
+            const line = \`\${cursor}\${currentMarker}\${modelText}\${nameText} \${billingBadge} \${providerBadge}\${defaultBadge}\`;`,
+    "model selector billing badge"
+  );
+  write(modelSelectorFile, modelSelectorBilling);
+}
+
 // ---- marker ----------------------------------------------------------------
-write(path.join(home, "runtime", ".agsot-patch"), `agsot-runtime-patch=1.8.0\nagsot-toolcall-guard=1\npatched=${new Date().toISOString()}\n`);
-console.log("AGSOT runtime patched: rebrand + 12 commands + /clear + /Stop + /connect + tool-call recovery");
+write(path.join(home, "runtime", ".agsot-patch"), `agsot-runtime-patch=1.8.0\nagsot-toolcall-guard=1\nagsot-model-billing=1\npatched=${new Date().toISOString()}\n`);
+console.log("AGSOT runtime patched: rebrand + 12 commands + /clear + /Stop + /connect + tool-call recovery + FREE/PAID model billing");

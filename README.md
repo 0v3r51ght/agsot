@@ -8,7 +8,7 @@
 
 Made by **0v3r51ght**
 
-[![Version](https://img.shields.io/badge/version-1.1.0-4ade80?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-4ade80?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-CC%20BY%204.0-60a5fa?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-111827?style=flat-square)](#requirements)
 
@@ -53,7 +53,7 @@ A.G.S.O.T is not a demonstration, a mock-up, or a report generator. It is a work
 - **Bring the arsenal**: HexStrike AI with 150+ tools, plus a pre-installed recon pack (`nmap`, `masscan`, `sqlmap`, `gobuster`, `dirb`) that works out of the box.
 - **Run unrestricted**: the default profile has full tool access, shell execution, subagents, MCP servers, and no approval prompts between you and the work.
 - **Keep operations readable**: sessions name themselves from your first prompt, so `/resume` and `/remove` show real operation titles instead of UUID filenames.
-- **See every model**: connected providers are queried live through `/v1/models`, so `/model` exposes the full text-model lineup instead of one hard-coded entry.
+- **See every model**: connected providers are queried live through `/v1/models`, and every chat model from every configured provider is listed in `/model` and `agsot --list-models` with a clear `FREE` or `PAID` label. Type `free` or `paid` in `/model` to filter.
 - **Survive malformed tool calls**: if a provider streams a tool call with a missing id or name, A.G.S.O.T normalizes it into a clean tool error instead of poisoning the session. Existing broken sessions are repaired on update and can be fixed manually with `agsot repair`.
 
 Platoons are how A.G.S.O.T organizes agents, skills, tools, and MCP servers. The model is the commander: it calls the `agsot_platoons` registry, identifies the right platoon, then does the work or dispatches the matching specialist.
@@ -175,7 +175,7 @@ A.G.S.O.T ships with a provider catalog and connects to any supported provider t
 | Any supported provider | Connect with `/connect`, including OpenAI-compatible APIs, Anthropic, OpenAI, OpenRouter, Amazon Bedrock, Azure, and more |
 | Custom endpoint | Pick **Add a custom endpoint** in `/connect` for any OpenAI-compatible API with live `/models` discovery |
 
-Custom providers are discovered dynamically. A.G.S.O.T calls the provider's `/v1/models` endpoint with the configured key, merges the live catalog with the built-in fallback, and exposes every chat model in `/model`. Image, video, embedding, and audio models are filtered out of the chat selector. Thinking levels are mapped per model, so unsupported levels are hidden.
+Custom providers are discovered dynamically. A.G.S.O.T calls the provider's `/v1/models` endpoint with the configured key, merges the live catalog with the built-in fallback, and exposes every chat model in `/model` and `agsot --list-models`. Image, video, embedding, and audio models are filtered out of the chat selector. Thinking levels are mapped per model, so unsupported levels are hidden. Provider pricing metadata is parsed, and every entry is labelled `FREE` (zero cost) or `PAID` (priced or unknown pricing). OpenCode Go's free contributor models are labelled `FREE`.
 
 `/connect` is the recommended path for credentials because it writes the key to the protected A.G.S.O.T auth store.
 
@@ -212,6 +212,7 @@ A.G.S.O.T exposes exactly twelve in-session commands. Unknown slash commands are
 | `agsot uninstall` | Remove A.G.S.O.T, its runtime, config, sessions, and installed docs. |
 | `agsot update` | Update from the repository. |
 | `agsot repair` | Scan and repair malformed session history (`--check` inspects without writing; backups end in `.pre-repair.bak`). |
+| `agsot --list-models [pattern]` | List all chat models from configured providers with a `FREE`/`PAID` column. Filter by model name, provider, or billing (`free`, `paid`). |
 | `agsot --help` | Show launcher help. |
 | `agsot --version` | Print the installed version. |
 
@@ -392,6 +393,16 @@ reapplies the runtime guard and verifies the repair.
 ```
 
 Choose **Sign in with an API key** and type the provider name to filter.
+
+**Free OpenCode models are not shown**
+
+OpenCode Go is listed once its key is connected; its free contributor models show as `FREE` in `/model` and:
+
+```bash
+agsot --list-models free
+```
+
+Other configured providers are refreshed live before listing, and their free models are labelled `FREE` too. Models with no pricing metadata are labelled `PAID` rather than guessed as free.
 
 **`/mcp` shows a server as failed**
 

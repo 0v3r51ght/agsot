@@ -34,6 +34,7 @@ blocked before they can reach the model.
 | `agsot uninstall` | Remove the install, launcher, and docs. |
 | `agsot update` | Update from `main`. |
 | `agsot repair [--check]` | Remove malformed tool calls and orphan tool results from session JSONL files (backs up to `.pre-repair.bak`). |
+| `agsot --list-models [pattern]` | List every chat model from configured providers with a `FREE`/`PAID` billing column. Patterns match model, provider, name, or billing (`free`/`paid`). |
 | `agsot --help` | Show launcher help. |
 | `agsot --version` | Print the version. |
 
@@ -47,3 +48,8 @@ agsot --mode json -p "..." > result.json
 
 Use the interactive TUI for normal operations. Non-interactive mode is useful
 for smoke tests, scripting, and CI.
+
+Model billing is explicit in both `/model` and `--list-models`: zero-cost models
+show `FREE`, priced models show `PAID`, and models without pricing metadata are
+treated as `PAID`. `agsot --list-models` refreshes configured catalogs first, so
+live custom-provider and built-in models are included.

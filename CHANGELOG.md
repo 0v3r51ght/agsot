@@ -2,6 +2,30 @@
 
 All notable changes to A.G.S.O.T are documented here.
 
+## [1.2.0] - 2026-12-27
+
+### Fixed
+
+- `agsot --list-models` now refreshes configured model catalogs before printing
+  (including live `/v1/models` discovery for custom providers), so the full
+  provider lineup appears instead of only static fallback entries.
+- Custom provider price metadata (`pricing.input_per_m`, `output_per_m`, and
+  cache prices) is parsed into model costs. Unpriced models no longer appear
+  as zero-cost by accident.
+
+### Added
+
+- Every listed model shows a clear `FREE` or `PAID` billing label in both
+  `/model` and `agsot --list-models`. Models whose pricing is unknown are
+  labelled `PAID` rather than assumed free.
+- Billing labels are searchable: `agsot --list-models free` and
+  `agsot --list-models paid` filter by billing; typing `free` or `paid` in
+  `/model` does the same. OpenCode Go's free contributor models (for example
+  `beam-contributor` and `iceman-contributor-free`) are labelled `FREE`.
+- End-to-end regression test `tests/runtime-models.test.mjs` covering live
+  catalog refresh, pricing parsing, FREE/PAID labels, and billing search
+  filters with a local mock provider.
+
 ## [1.1.0] - 2026-12-27
 
 ### Fixed
