@@ -76,3 +76,20 @@ report.
 - The installer and doctor never delete `~/.pi`.
 - The harness is intentionally unrestricted for authorized security work. It
   does not add refusal filters to the underlying model.
+
+## Provider failure and session recovery
+
+OpenAI-compatible providers occasionally stream `tool_calls` with a missing id
+or function name. The runtime patch normalizes such calls at the stream
+boundary (`invalid_tool_call` plus a generated id) so they surface as a normal
+tool error instead of a fatal `Tool  not found` session entry. A replay filter
+in `transformMessages` independently drops malformed tool calls and orphan tool
+results before serialization, so an older poisoned session can still resume.
+
+`scripts/repair-sessions.mjs` (`agsot repair`) cleans historical JSONL files,
+re-parents the remaining entries, and keeps a `.pre-repair.bak` backup. The
+installer runs it during updates and `agsot doctor` checks the runtime guard
+markers and session history before considering the install healthy.
+
+HexStrike logs rotate at 10 MB by default (`AGSOT_HEXSTRIKE_LOG_MAX` overrides),
+keeping one previous log as `hexstrike.log.1`.

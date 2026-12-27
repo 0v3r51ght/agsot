@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# A.G.S.O.T session repair - Made by 0v3r51ght
+set -uo pipefail
+AGSOT_HOME="${AGSOT_HOME:-$HOME/.agsot}"
+export AGSOT_HOME
+[ -f "$AGSOT_HOME/config/env.sh" ] && . "$AGSOT_HOME/config/env.sh" >/dev/null 2>&1 || true
+NODE_BIN=""
+for c in "$AGSOT_HOME/node/bin/node" "$HOME/.local/share/pi-node/current/bin/node" "$(command -v node 2>/dev/null || true)"; do
+  [ -n "$c" ] && [ -x "$c" ] && { NODE_BIN="$c"; break; }
+done
+[ -n "$NODE_BIN" ] || { echo "AGSOT repair: node not found" >&2; exit 1; }
+SCRIPT="$AGSOT_HOME/src/scripts/repair-sessions.mjs"
+[ -f "$SCRIPT" ] || { echo "AGSOT repair: $SCRIPT not found" >&2; exit 1; }
+exec "$NODE_BIN" "$SCRIPT" "$@"

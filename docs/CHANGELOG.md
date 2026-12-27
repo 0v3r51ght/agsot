@@ -2,6 +2,36 @@
 
 All notable changes to A.G.S.O.T are documented here.
 
+## [1.1.0] - 2026-12-27
+
+### Fixed
+
+- Sessions no longer die permanently when an OpenAI-compatible provider streams
+  a tool call with an empty/missing id or tool name. The runtime now assigns a
+  unique id and turns nameless calls into a visible `invalid_tool_call` tool
+  error, so the model can recover on the next turn.
+- Session replay filters malformed tool calls and orphan tool results before
+  sending history to a provider, so previously poisoned sessions can resume.
+- `agsot update` no longer copies source files over an old `~/.agsot/src`
+  checkout; the installer atomically replaces the managed source tree and
+  leaves no stale `.git` directory behind.
+- `agsot doctor` now verifies the runtime guard markers, validates
+  `models.json`, reapplies the runtime patch on every repair, and restores a
+  last-good checkpoint if issues remain.
+- HexStrike logs rotate at 10 MB (one previous log kept), preventing
+  unbounded growth of `state/hexstrike.log`.
+
+### Added
+
+- `scripts/repair-sessions.mjs` and `agsot repair [--check]`: clean malformed
+  tool calls and orphan tool results from historical JSONL sessions, re-parent
+  surviving entries, and keep a `.pre-repair.bak` backup. Installer updates and
+  `agsot doctor` run the repair automatically.
+- End-to-end regression suite `tests/runtime-guard.test.mjs` with a mock
+  OpenAI-compatible server covering malformed tool calls, valid tool calls,
+  poisoned-session resume, and the repair CLI.
+- README and documentation for session recovery and the new repair command.
+
 ## [1.0.0] - 2026-12-24
 
 ### Added

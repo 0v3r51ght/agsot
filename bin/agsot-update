@@ -11,9 +11,8 @@ command -v git >/dev/null 2>&1 || { echo "git is required to update" >&2; exit 2
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 git clone --depth 1 --branch main "$REPO_URL" "$tmp/agsot"
-mkdir -p "$AGSOT_HOME/src"
-(cd "$tmp/agsot" && tar --exclude=.git --exclude=node_modules -cf - .) | (cd "$AGSOT_HOME/src" && tar -xf -)
-AGSOT_HOME="$AGSOT_HOME" "$AGSOT_HOME/src/install.sh" --update --no-mcp
+# The cloned installer replaces ~/.agsot/src atomically, leaving no stale .git behind.
+AGSOT_HOME="$AGSOT_HOME" bash "$tmp/agsot/install.sh" --update --no-mcp
 new="$(cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo unknown)"
 echo "AGSOT updated: $old -> $new"
 echo "Restart AGSOT to apply runtime changes: agsot restart"

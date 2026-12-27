@@ -11,6 +11,8 @@ done
 NODE_DIR="$(dirname "${NODE_BIN:-/usr/bin/node}")"
 NPM="$NODE_DIR/npm"; [ -f "$NPM" ] || NPM="$(command -v npm 2>/dev/null || true)"
 PKG="$AGSOT_HOME/runtime/node_modules/@earendil-works/pi-coding-agent"
+PI_AI="$AGSOT_HOME/runtime/node_modules/@earendil-works/pi-ai"
+REPAIR_SCRIPT="$AGSOT_HOME/src/scripts/repair-sessions.mjs"
 fail=0
 problems=()
 GOOD_CHECKPOINT="$AGSOT_HOME/state/checkpoints/last-good.tar.gz"
@@ -42,19 +44,33 @@ check() {
   [ -x "$AGSOT_HOME/bin/agsot" ] && ok "launcher" || bad "launcher missing"
   [ -n "$NODE_BIN" ] && ok "node: $($NODE_BIN -v 2>/dev/null)" || bad "node 20+ not found"
   [ -f "$PKG/dist/cli.js" ] && ok "runtime entry" || bad "runtime missing"
-  [ -f "$AGSOT_HOME/runtime/.agsot-patch" ] && ok "AGSOT runtime patch" || bad "runtime not patched"
+  if [ -f "$AGSOT_HOME/runtime/.agsot-patch" ] &&
+     grep -q 'AGSOT_TOOLCALL_GUARD_V1_OPENAI' "$PI_AI/dist/api/openai-completions.js" 2>/dev/null &&
+     grep -q 'AGSOT_TOOLCALL_GUARD_V1_TRANSFORM' "$PI_AI/dist/api/transform-messages.js" 2>/dev/null &&
+     grep -q 'AGSOT_CUSTOM_ENDPOINT_V1' "$PKG/dist/modes/interactive/interactive-mode.js" 2>/dev/null; then
+    ok "AGSOT runtime patch"
+  else
+    bad "runtime patch missing or outdated"
+  fi
   if [ -f "$PKG/dist/core/slash-commands.js" ] && grep -q 'name: "Stop"' "$PKG/dist/core/slash-commands.js"; then
     ok "AGSOT command registry"
   else
     bad "AGSOT command registry missing"
   fi
-  for f in settings.json mcp.json; do
+  for f in settings.json mcp.json models.json; do
     if [ -f "$AGSOT_HOME/agent/$f" ] && python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$AGSOT_HOME/agent/$f" 2>/dev/null; then
       ok "$f valid"
     else
       bad "$f missing or invalid"
     fi
   done
+  if [ -f "$REPAIR_SCRIPT" ] && [ -n "$NODE_BIN" ] && [ -d "$AGSOT_HOME/agent/sessions" ]; then
+    if "$NODE_BIN" "$REPAIR_SCRIPT" --check "$AGSOT_HOME/agent/sessions" >/dev/null 2>&1; then
+      ok "session history"
+    else
+      bad "malformed entries in session history"
+    fi
+  fi
   if [ -f "$AGSOT_HOME/agent/auth.json" ]; then
     chmod 600 "$AGSOT_HOME/agent/auth.json" 2>/dev/null || true
     if python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if isinstance(d,dict) and len(d)>0 else 1)' "$AGSOT_HOME/agent/auth.json" 2>/dev/null; then
@@ -107,21 +123,27 @@ done
 mkdir -p "$AGSOT_HOME/agent"/{sessions,extensions,agents,skills,prompts,themes,memory}
 chmod +x "$AGSOT_HOME/bin/"agsot* 2>/dev/null || true
 
-# Reinstall runtime if missing or unpatched.
-if [ ! -f "$PKG/dist/cli.js" ] || [ ! -f "$AGSOT_HOME/runtime/.agsot-patch" ]; then
+# Reinstall runtime if missing, then always (re)apply the idempotent patch.
+if [ ! -f "$PKG/dist/cli.js" ]; then
   if [ -n "$NODE_BIN" ] && [ -n "$NPM" ]; then
     echo "  reinstalling runtime..."
     mkdir -p "$AGSOT_HOME/runtime"
     (cd "$AGSOT_HOME/runtime" && PATH="$NODE_DIR:$PATH" "$NPM" install --no-audit --no-fund --loglevel=error @earendil-works/pi-coding-agent@1.8.0)
-    if [ -f "$AGSOT_HOME/src/scripts/patch-runtime.mjs" ]; then
-      "$NODE_BIN" "$AGSOT_HOME/src/scripts/patch-runtime.mjs" "$PKG"
-    fi
   else
     if [ -x "$AGSOT_HOME/src/install.sh" ]; then
       echo "  delegating to installer for Node/runtime..."
       AGSOT_HOME="$AGSOT_HOME" "$AGSOT_HOME/src/install.sh" --update --no-mcp || true
     fi
   fi
+fi
+if [ -f "$PKG/dist/cli.js" ] && [ -f "$AGSOT_HOME/src/scripts/patch-runtime.mjs" ]; then
+  if [ -n "$NODE_BIN" ]; then
+    echo "  applying runtime patch..."
+    "$NODE_BIN" "$AGSOT_HOME/src/scripts/patch-runtime.mjs" "$PKG" >/dev/null || echo "  runtime patch failed"
+  fi
+fi
+if [ -f "$REPAIR_SCRIPT" ] && [ -n "$NODE_BIN" ] && [ -d "$AGSOT_HOME/agent/sessions" ]; then
+  "$NODE_BIN" "$REPAIR_SCRIPT" --fix "$AGSOT_HOME/agent/sessions" || true
 fi
 
 fail=0; problems=()

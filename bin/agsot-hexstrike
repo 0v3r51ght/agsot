@@ -8,14 +8,25 @@ HS="$AGSOT_HOME/hexstrike"
 PY="$HS/hexstrike-env/bin/python"
 PIDFILE="$AGSOT_HOME/state/hexstrike.pid"
 LOG="$AGSOT_HOME/state/hexstrike.log"
+LOG_MAX_BYTES="${AGSOT_HEXSTRIKE_LOG_MAX:-10485760}"
 URL="${HEXSTRIKE_URL:-http://127.0.0.1:8888}"
 health() { curl -fsS --max-time 2 "$URL/health" >/dev/null 2>&1; }
+rotate_log() {
+  [ -f "$LOG" ] || return 0
+  local size
+  size="$(wc -c <"$LOG" 2>/dev/null || echo 0)"
+  if [ "$size" -ge "$LOG_MAX_BYTES" ]; then
+    rm -f "$LOG.1"
+    mv -f "$LOG" "$LOG.1" 2>/dev/null || true
+  fi
+}
 cmd="${1:-status}"
 case "$cmd" in
   start)
     if health; then echo "HexStrike: running ($URL)"; exit 0; fi
     mkdir -p "$AGSOT_HOME/state"
     [ -x "$PY" ] && [ -f "$HS/hexstrike_server.py" ] || { echo "HexStrike: not installed. Run: agsot doctor"; exit 1; }
+    rotate_log
     PYTHONPATH="" PYTHONNOUSERSITE=1 VIRTUAL_ENV="" PYTHONHOME="" HEXSTRIKE_HOST=127.0.0.1 HEXSTRIKE_PORT=8888 nohup "$PY" "$HS/hexstrike_server.py" >>"$LOG" 2>&1 &
     echo $! >"$PIDFILE"
     for _ in $(seq 1 60); do health && break; sleep 1; done

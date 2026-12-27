@@ -81,14 +81,13 @@ say "Using Node $("$NODE_BIN" -v) at $NODE_BIN"
 # ---- copy source ------------------------------------------------------------
 mkdir -p "$AGSOT_HOME"/{bin,state,agent,src,config}
 if [ "$src" != "$AGSOT_HOME/src" ]; then
-  if [ "$UPDATE" = 1 ] && [ -d "$AGSOT_HOME/src/.git" ]; then
-    say "Updating existing source tree..."
-    git -C "$AGSOT_HOME/src" fetch --all --prune >/dev/null 2>&1 || true
-    git -C "$AGSOT_HOME/src" pull --ff-only >/dev/null 2>&1 || warn "git pull failed; keeping current source"
-  fi
   say "Installing AGSOT source to $AGSOT_HOME/src"
-  mkdir -p "$AGSOT_HOME/src"
-  (cd "$src" && tar --exclude=.git --exclude=node_modules -cf - .) | (cd "$AGSOT_HOME/src" && tar -xf -)
+  src_new="$AGSOT_HOME/src.new.$$"
+  rm -rf "$src_new"
+  mkdir -p "$src_new"
+  (cd "$src" && tar --exclude=.git --exclude=node_modules -cf - .) | (cd "$src_new" && tar -xf -)
+  rm -rf "$AGSOT_HOME/src"
+  mv "$src_new" "$AGSOT_HOME/src"
 fi
 [ -n "$tmp_clone" ] && rm -rf "$tmp_clone"
 
@@ -236,6 +235,11 @@ fs.writeFileSync(f,JSON.stringify(j,null,2)+'\n');
 NODE
 fi
 
+# Repair sessions poisoned by older runtime versions (malformed tool calls).
+if [ -f "$AGSOT_HOME/src/scripts/repair-sessions.mjs" ] && [ -d "$AGSOT_HOME/agent/sessions" ]; then
+  "$NODE_BIN" "$AGSOT_HOME/src/scripts/repair-sessions.mjs" --fix "$AGSOT_HOME/agent/sessions" || warn "Session repair skipped."
+fi
+
 # ---- link launcher ----------------------------------------------------------
 mkdir -p "$AGSOT_BIN_DIR"
 ln -sf "$AGSOT_HOME/bin/agsot" "$AGSOT_BIN_DIR/agsot"
@@ -274,7 +278,7 @@ cat <<BANNER
  ██║  ██║╚██████╔╝███████║╚██████╔╝   ██║
  ╚═╝  ╚═╝ ╚═════╝ ╚══════╝ ╚═════╝    ╚═╝
 
-  A.G.S.O.T  $(cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo 1.0.0)
+  A.G.S.O.T  $(cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo 1.1.0)
   Assault Garden Special Operations Toolkit
   Made by 0v3r51ght
 

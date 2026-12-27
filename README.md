@@ -8,7 +8,7 @@
 
 Made by **0v3r51ght**
 
-[![Version](https://img.shields.io/badge/version-1.0.0-4ade80?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-4ade80?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-CC%20BY%204.0-60a5fa?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-111827?style=flat-square)](#requirements)
 
@@ -54,6 +54,7 @@ A.G.S.O.T is not a demonstration, a mock-up, or a report generator. It is a work
 - **Run unrestricted**: the default profile has full tool access, shell execution, subagents, MCP servers, and no approval prompts between you and the work.
 - **Keep operations readable**: sessions name themselves from your first prompt, so `/resume` and `/remove` show real operation titles instead of UUID filenames.
 - **See every model**: connected providers are queried live through `/v1/models`, so `/model` exposes the full text-model lineup instead of one hard-coded entry.
+- **Survive malformed tool calls**: if a provider streams a tool call with a missing id or name, A.G.S.O.T normalizes it into a clean tool error instead of poisoning the session. Existing broken sessions are repaired on update and can be fixed manually with `agsot repair`.
 
 Platoons are how A.G.S.O.T organizes agents, skills, tools, and MCP servers. The model is the commander: it calls the `agsot_platoons` registry, identifies the right platoon, then does the work or dispatches the matching specialist.
 
@@ -210,6 +211,7 @@ A.G.S.O.T exposes exactly twelve in-session commands. Unknown slash commands are
 | `agsot kill` | Stop A.G.S.O.T and all of its services and background processes. |
 | `agsot uninstall` | Remove A.G.S.O.T, its runtime, config, sessions, and installed docs. |
 | `agsot update` | Update from the repository. |
+| `agsot repair` | Scan and repair malformed session history (`--check` inspects without writing; backups end in `.pre-repair.bak`). |
 | `agsot --help` | Show launcher help. |
 | `agsot --version` | Print the installed version. |
 
@@ -337,10 +339,17 @@ Or from the shell:
 agsot update
 ```
 
-Updates replace the managed source and runtime but preserve `~/.agsot/agent` configuration and credentials. Restart after an update:
+Updates replace the managed source and runtime atomically but preserve `~/.agsot/agent` configuration and credentials. Old sessions with malformed tool calls are repaired automatically during update. Restart after an update:
 
 ```bash
 agsot restart
+```
+
+To inspect or repair session history manually:
+
+```bash
+agsot repair --check
+agsot repair
 ```
 
 ## Troubleshooting
@@ -362,6 +371,19 @@ Doctor checks the runtime, launcher, config, node, MCP packages, and permissions
 ```bash
 ./install.sh
 ```
+
+**A session stopped after a broken tool call / provider returns 400 `missing field tool_call_id`**
+
+Run:
+
+```bash
+agsot repair
+agsot doctor
+```
+
+`agsot repair` removes malformed tool-call entries and orphan tool results
+(keeping a `.pre-repair.bak` copy) so the session can be resumed. `agsot doctor`
+reapplies the runtime guard and verifies the repair.
 
 **A provider is not listed**
 

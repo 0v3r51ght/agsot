@@ -497,6 +497,82 @@ if (fs.existsSync(bundleHelpFile)) {
   write(bundleHelpFile, bh);
 }
 
+// ---- AGSOT malformed tool-call guard ---------------------------------------
+// Some OpenAI-compatible providers stream tool_calls without an id or name.
+// Normalize at the stream boundary so a bad call is recorded as a clean tool
+// error instead of poisoning the session, and filter malformed history before
+// it can ever be replayed to a provider.
+const earendilRoot = path.dirname(pkgRoot);
+const piAiRoot = path.join(earendilRoot, "pi-ai", "dist");
+const openaiCompletionsFile = path.join(piAiRoot, "api", "openai-completions.js");
+const transformMessagesFile = path.join(piAiRoot, "api", "transform-messages.js");
+
+let openaiCompletions = read(openaiCompletionsFile);
+if (!openaiCompletions.includes("AGSOT_TOOLCALL_GUARD_V1_OPENAI")) {
+  const finishToolCallAnchor = `                    else {
+                        Object.assign(block, input.arguments.finish());
+                    }
+                    stream.push({
+                        type: "toolcall_end",
+                        contentIndex,
+                        toolCall: block,
+                        partial: output,
+                    });`;
+  const finishToolCallReplacement = `                    else {
+                        Object.assign(block, input.arguments.finish());
+                    }
+                    // AGSOT_TOOLCALL_GUARD_V1_OPENAI
+                    if (!block.id || typeof block.id !== "string" || !block.id.trim()) {
+                        block.id = "call_agsot_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+                    }
+                    if (!block.name || typeof block.name !== "string" || !block.name.trim()) {
+                        block.name = "invalid_tool_call";
+                    }
+                    stream.push({
+                        type: "toolcall_end",
+                        contentIndex,
+                        toolCall: block,
+                        partial: output,
+                    });`;
+  openaiCompletions = replaceOnce(openaiCompletions, finishToolCallAnchor, finishToolCallReplacement, "malformed tool call stream guard");
+  write(openaiCompletionsFile, openaiCompletions);
+}
+
+let transformMessages = read(transformMessagesFile);
+if (!transformMessages.includes("AGSOT_TOOLCALL_GUARD_V1_TRANSFORM")) {
+  transformMessages = replaceOnce(
+    transformMessages,
+    `                if (block.type === "toolCall") {
+                    const toolCall = block;
+                    let normalizedToolCall = toolCall;`,
+    `                if (block.type === "toolCall") {
+                    // AGSOT_TOOLCALL_GUARD_V1_TRANSFORM: never replay malformed tool calls
+                    if (!block.id || typeof block.id !== "string" || !block.id.trim() ||
+                        !block.name || typeof block.name !== "string" || !block.name.trim())
+                        return [];
+                    const toolCall = block;
+                    let normalizedToolCall = toolCall;`,
+    "malformed tool call history guard"
+  );
+  transformMessages = replaceOnce(
+    transformMessages,
+    `        else if (msg.role === "toolResult") {
+            existingToolResultIds.add(msg.toolCallId);
+            result.push(msg);
+        }`,
+    `        else if (msg.role === "toolResult") {
+            // AGSOT_TOOLCALL_GUARD_V1_TRANSFORM: drop empty or orphan tool results
+            if (!msg.toolCallId || typeof msg.toolCallId !== "string" || !pendingToolCalls.some((tc) => tc.id === msg.toolCallId)) {
+                continue;
+            }
+            existingToolResultIds.add(msg.toolCallId);
+            result.push(msg);
+        }`,
+    "orphan tool result history guard"
+  );
+  write(transformMessagesFile, transformMessages);
+}
+
 // ---- marker ----------------------------------------------------------------
-write(path.join(home, "runtime", ".agsot-patch"), `agsot-runtime-patch=1.8.0\npatched=${new Date().toISOString()}\n`);
-console.log("AGSOT runtime patched: rebrand + 12 commands + /clear + /Stop + /connect");
+write(path.join(home, "runtime", ".agsot-patch"), `agsot-runtime-patch=1.8.0\nagsot-toolcall-guard=1\npatched=${new Date().toISOString()}\n`);
+console.log("AGSOT runtime patched: rebrand + 12 commands + /clear + /Stop + /connect + tool-call recovery");

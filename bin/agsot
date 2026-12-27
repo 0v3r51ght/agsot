@@ -13,12 +13,12 @@ find_node() {
 
 cmd="${1:-}"
 case "$cmd" in
-  status|doctor|restart|kill|uninstall|update|hexstrike)
+  status|doctor|restart|kill|uninstall|update|hexstrike|repair)
     shift || true
     exec "$AGSOT_HOME/bin/agsot-$cmd" "$@"
     ;;
   version|--version|-v)
-    cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo "1.0.0"
+    cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo "1.1.0"
     exit 0
     ;;
   help|--help|-h)
@@ -36,6 +36,7 @@ Usage:
   agsot uninstall       Remove AGSOT from this machine
   agsot update          Update AGSOT from the repository
   agsot hexstrike       Start, stop, restart, or check HexStrike
+  agsot repair          Repair malformed session history (--check to inspect only)
 
 All other arguments are passed to the A.G.S.O.T runtime.
 HELP

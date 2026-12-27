@@ -7,13 +7,29 @@ below was observed, not inferred.
 
 ```bash
 bash -n install.sh
-bash -n bin/agsot bin/agsot-doctor bin/agsot-status bin/agsot-kill bin/agsot-restart bin/agsot-uninstall bin/agsot-update
+bash -n bin/agsot bin/agsot-doctor bin/agsot-status bin/agsot-kill bin/agsot-restart bin/agsot-uninstall bin/agsot-update bin/agsot-repair
 node --check scripts/patch-runtime.mjs
+node --check scripts/repair-sessions.mjs
+bash tests/smoke.sh
+node tests/runtime-guard.test.mjs
 agsot --help
 agsot --version
 agsot status
 agsot doctor
 ```
+
+`tests/runtime-guard.test.mjs` is an end-to-end check against the installed
+runtime. It starts a local mock OpenAI-compatible server and verifies:
+
+- a streamed tool call with empty id/name becomes a clean
+  `invalid_tool_call` tool result instead of breaking the session;
+- valid tool calls and their outputs still pass through unchanged;
+- an already-poisoned session JSONL resumes without replaying malformed tool
+  calls;
+- `repair-sessions.mjs` removes broken entries, re-parents surviving entries,
+  writes a backup, and passes `--check` afterwards.
+
+It prints `SKIP` when no installed runtime is found.
 
 ## Interactive checks
 

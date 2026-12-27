@@ -33,6 +33,7 @@ blocked before they can reach the model.
 | `agsot kill` | Stop A.G.S.O.T and all tracked services and processes. |
 | `agsot uninstall` | Remove the install, launcher, and docs. |
 | `agsot update` | Update from `main`. |
+| `agsot repair [--check]` | Remove malformed tool calls and orphan tool results from session JSONL files (backs up to `.pre-repair.bak`). |
 | `agsot --help` | Show launcher help. |
 | `agsot --version` | Print the version. |
 
