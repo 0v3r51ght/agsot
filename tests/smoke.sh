@@ -69,6 +69,7 @@ check "subagent marks child platoon processes internal" "grep -q 'AGSOT_PLATOON_
 check "AGENTS.md scopes platoon routing to operational turns" "grep -q 'operational' '$ROOT/config/AGENTS.md' && grep -q 'user turns' '$ROOT/config/AGENTS.md' && grep -q 'should not be used when they are not needed' '$ROOT/config/AGENTS.md' && ! grep -q 'either do it yourself' '$ROOT/config/AGENTS.md'"
 check "subagent label clarifies platoon runner" "grep -q 'label: \"Platoon dispatch\"' '$ROOT/config/extensions/agsot-subagent/index.ts' && grep -q 'Platoons are the units' '$ROOT/config/extensions/agsot-platoons.ts'"
 check "README documents runtime platoon gate" "grep -qi 'runtime gate' '$ROOT/README.md' && grep -q 'operational turn' '$ROOT/README.md' && grep -q 'agsot-platoon-guard' '$ROOT/docs/ARCHITECTURE.md'"
+check "updater refreshes AGENTS.md prompt" "grep -q 'src/config/AGENTS.md\" \"\$AGSOT_HOME/agent/AGENTS.md' '$ROOT/install.sh'"
 check "HexStrike log rotation" "grep -q 'rotate_log' '$ROOT/bin/agsot-hexstrike'"
 check "updater uses atomic installer source swap" "! grep -q 'cp -a.*src' '$ROOT/bin/agsot-update' && grep -q 'install.sh' '$ROOT/bin/agsot-update'"
 

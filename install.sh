@@ -191,10 +191,11 @@ seed agents
 seed skills
 seed prompts
 seed themes
-# Updates replace AGSOT-managed agents, skills, and extensions, but preserve
-# user settings, credentials, models, MCP config, and sessions.
+# Updates replace AGSOT-managed AGENTS.md, agents, skills, and extensions, but
+# preserve user settings, credentials, models, MCP config, and sessions.
 if [ "$UPDATE" = 1 ]; then
   mkdir -p "$AGSOT_HOME/agent/extensions" "$AGSOT_HOME/agent/agents" "$AGSOT_HOME/agent/skills"
+  cp -f "$AGSOT_HOME/src/config/AGENTS.md" "$AGSOT_HOME/agent/AGENTS.md" 2>/dev/null || true
   cp -f "$AGSOT_HOME/src/config/extensions/"agsot-*.ts "$AGSOT_HOME/agent/extensions/" 2>/dev/null || true
   cp -f "$AGSOT_HOME/src/config/extensions/agsot-blackops-lib.mjs" "$AGSOT_HOME/agent/extensions/" 2>/dev/null || true
   if [ -d "$AGSOT_HOME/src/config/extensions/agsot-subagent" ]; then
