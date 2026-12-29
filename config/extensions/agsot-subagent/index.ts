@@ -499,6 +499,7 @@ async function runSingleAgent(
 					cwd: effectiveCwd,
 					shell: false,
 					stdio: ["ignore", "pipe", "pipe"],
+					env: { ...process.env, AGSOT_PLATOON_INTERNAL: "1" },
 				});
 			} catch (error) {
 				finish({
@@ -618,6 +619,7 @@ export default function (pi: ExtensionAPI) {
 		name: "subagent",
 		label: "Subagent",
 		description: [
+			"MANDATORY: call agsot_platoons first, then dispatch the owning platoon here; the runtime blocks this tool until the registry is consulted.",
 			"Delegate tasks to specialized subagents with isolated context.",
 			"Modes: single (agent + task), parallel (tasks array), chain (sequential with {previous} placeholder).",
 			`Default agent scope is "user" (from ${path.join(getAgentDir(), "agents")}).`,

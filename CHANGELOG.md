@@ -2,6 +2,31 @@
 
 All notable changes to A.G.S.O.T are documented here.
 
+## [1.3.2] - 2026-12-29 — Enforced Platoon Routing
+
+### Fixed
+
+- Models no longer skip or ignore the six platoons and jump straight to shell.
+  A new runtime platoon gate resets on every user turn, blocks `subagent`
+  until `agsot_platoons` is called, and blocks `bash`, `powershell`, `edit`,
+  `write`, `codemode`, `agsot_blackops`, and MCP tools until a platoon
+  subagent dispatch succeeds.
+- Spawned platoon subagents bypass the commander gate via an internal env
+  marker so they can execute their assigned tools without recursive routing.
+
+### Changed
+
+- `AGENTS.md`, the `agsot_platoons` registry, and `subagent` descriptions now
+  state the mandatory registry-first, dispatch-before-operations workflow.
+- README, architecture, and testing docs document the runtime gate and eight
+  bundled extensions.
+
+### Tests
+
+- New end-to-end `tests/runtime-platoons.test.mjs` verifies direct shell and
+  pre-registry subagent blocking, shell remaining blocked until dispatch,
+  unlocked shell after a platoon succeeds, and child platoon execution.
+
 ## [1.3.1] - 2026-12-29
 
 ### Fixed

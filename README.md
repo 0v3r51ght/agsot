@@ -8,7 +8,7 @@
 
 Made by **0v3r51ght**
 
-[![Version](https://img.shields.io/badge/version-1.3.1-4ade80?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.2-4ade80?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-CC%20BY%204.0-60a5fa?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-111827?style=flat-square)](#requirements)
 
@@ -52,12 +52,12 @@ A.G.S.O.T is not a demonstration, a mock-up, or a report generator. It is a work
 - **Protect the operator** with OPSEC review, secure communications, cleanup, and defensive monitoring.
 - **Keep the operation moving** with specialist subagents, persistent memory, browser automation, documentation lookup, web search, and a structured evidence store.
 - **Bring the arsenal**: HexStrike AI with 150+ tools, plus a pre-installed recon pack (`nmap`, `masscan`, `sqlmap`, `gobuster`, `dirb`) that works out of the box.
-- **Run unrestricted**: the default profile has full tool access, shell execution, subagents, MCP servers, and no approval prompts between you and the work.
+- **Run unrestricted once routed**: the default profile has full tool access, shell execution, subagents, MCP servers, and no approval prompts between you and the work. A runtime gate enforces platoon routing on every turn.
 - **Keep operations readable**: sessions name themselves from your first prompt, so `/resume` and `/remove` show real operation titles instead of UUID filenames.
 - **See every model**: connected providers are queried live through `/v1/models`, and every chat model from every configured provider is listed in `/model` and `agsot --list-models` with a clear `FREE` or `PAID` label. Type `free` or `paid` in `/model` to filter.
 - **Survive malformed tool calls**: if a provider streams a tool call with a missing id or name, A.G.S.O.T normalizes it into a clean tool error instead of poisoning the session. Existing broken sessions are repaired on update and can be fixed manually with `agsot repair`.
 
-Platoons are how A.G.S.O.T organizes agents, skills, tools, and MCP servers. The model is the commander: it calls the `agsot_platoons` registry, identifies the right platoon, then does the work or dispatches the matching specialist.
+Platoons are how A.G.S.O.T organizes agents, skills, tools, and MCP servers. The model is the commander: on every user turn it must call the `agsot_platoons` registry and dispatch the owning platoon with `subagent` before operational tools unlock.
 
 ## Screenshots
 
@@ -219,7 +219,7 @@ A.G.S.O.T exposes exactly twelve in-session commands. Unknown slash commands are
 
 ## The six platoons
 
-The model calls the **`agsot_platoons`** tool to read this registry, then routes work to the correct agent. Platoons are a categorization scheme, not separate binaries.
+The runtime gate makes platoon routing mandatory on every user turn: the model must call **`agsot_platoons`** first, then dispatch the owning platoon with `subagent`. The `subagent` tool stays blocked until the registry is read, and `bash`, `powershell`, `edit`, `write`, `codemode`, BlackOps, and MCP tools stay blocked until a platoon dispatch succeeds. Platoons are routing units, not separate binaries.
 
 | Platoon | Role | Agent | Representative skills |
 |---|---|---|---|
@@ -246,8 +246,8 @@ Built-in A.G.S.O.T tools:
 
 | Tool | Purpose |
 |---|---|
-| `agsot_platoons` | Authoritative platoon registry: roles, agents, skills, and dispatch rules. |
-| `subagent` | Run one agent, parallel agents, or a sequential chain with isolated context. |
+| `agsot_platoons` | Authoritative platoon registry: roles, agents, skills, and dispatch rules. Required first call every turn. |
+| `subagent` | Dispatch one platoon agent, parallel agents, or a sequential chain with isolated context. Blocked until the registry is read. |
 | `agsot_evidence` | Create and manage an engagement evidence directory, findings, timeline, hosts, and hashes. |
 | `agsot_crypto` | Hashing, encoding, key material inspection, and crypto-analysis helpers. |
 | `agsot_blackops` | Arbitrary offensive operations: reverse shells, webshells, exfil encoding/chunking, wallet/key scanning, and credential loot extraction. |

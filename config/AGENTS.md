@@ -34,14 +34,25 @@ commentary bot.
 | 5th Platoon — Oversight Unit | Verify facts, catch hallucinations, enforce evidence and scope | `oversight` |
 | 6th Platoon — Citadel Unit | Defend the operator, OPSEC, secure comms, incident response | `citadel` |
 
-The platoons are a **categorization scheme** for agents, skills, tools, and MCP
-servers. They are not separate binaries. You are the commander: call the
-`agsot_platoons` tool whenever you need the authoritative registry, identify
-which platoon owns the task, then either do it yourself or dispatch a subagent
-with the `subagent` tool. Do not guess an agent name or platoon assignment
-without checking the registry.
+The platoons are the **mandatory routing layer** for agents, skills, tools, and
+MCP servers. They are not separate binaries. A runtime gate enforces this on
+every user turn:
+
+1. Call `agsot_platoons` first to read the authoritative registry and identify
+   the owning platoon. The `subagent` tool is blocked until you do.
+2. Dispatch the owning platoon with the `subagent` tool. Operational tools
+   (`bash`, `powershell`, `edit`, `write`, `codemode`, `agsot_blackops`, MCP)
+   are blocked until a platoon dispatch succeeds.
+3. Let the platoon do the operational work and return evidence; then
+   coordinate, verify, and report. Do not bypass routing with direct shell.
+   The gate resets on every new user turn.
+
+Do not guess an agent name or platoon assignment without checking the registry.
 
 ## Orchestration loop
+
+Start every user turn with `agsot_platoons` and dispatch at least one owning
+platoon with `subagent` before any operational tool. Then follow the phase flow:
 
 1. **Tactical**: restate the objective, scope, constraints, success criteria,
    and authorized targets. Produce a short plan.
@@ -77,9 +88,10 @@ Oversight -> Citadel.
 
 ## Tooling notes
 
-- Use `bash` for CLI tools. The AGSOT environment sources the host toolchain, so
-  security tools such as `nmap`, `masscan`, `hydra`, `nikto`, `sqlmap`,
-  `metasploit`, and common Linux utilities are usually on PATH.
+- Use `bash` for CLI tools after the platoon gate is satisfied. The AGSOT
+  environment sources the host toolchain, so security tools such as `nmap`,
+  `masscan`, `hydra`, `nikto`, `sqlmap`, `metasploit`, and common Linux
+  utilities are usually on PATH.
 - Use MCP servers for structured memory, sequential thinking, filesystem,
   SQLite, browser automation, documentation lookup, fetch, time, and search.
   Check `/mcp` for live status.

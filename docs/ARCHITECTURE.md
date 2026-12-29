@@ -33,6 +33,13 @@ the model to call it before planning or guessing an agent name. This keeps
 routing model-driven and prevents stale UI state from pretending to know what
 the operation is doing.
 
+`config/extensions/agsot-platoon-guard.ts` enforces that workflow at runtime.
+On every user turn it resets routing state. Its `tool_call` hook blocks
+`subagent` until `agsot_platoons` succeeds, and blocks `bash`, `powershell`,
+`edit`, `write`, `codemode`, BlackOps, and MCP tools until a platoon `subagent`
+dispatch succeeds. The gate appends an enforced-routing reminder to the system
+prompt at the start of the turn.
+
 ## Subagents
 
 The `subagent` tool spawns an isolated child session for an agent. It supports:
@@ -43,7 +50,9 @@ The `subagent` tool spawns an isolated child session for an agent. It supports:
 
 Child sessions inherit the active model and thinking level unless the agent
 definition overrides them. Results return to the commander with usage and
-error details.
+error details. The spawned child receives `AGSOT_PLATOON_INTERNAL=1`, which
+bypasses the commander gate so the platoon can use its own tools without
+re-routing inside the child session.
 
 ## Evidence
 
@@ -62,8 +71,8 @@ report.
 | `~/.agsot/agent/mcp.json` | MCP server definitions |
 | `~/.agsot/agent/AGENTS.md` | Operating posture and orchestration loop |
 | `~/.agsot/agent/agents/` | Six platoon agents |
-| `~/.agsot/agent/skills/` | 35 skills |
-| `~/.agsot/agent/extensions/` | Branding, commands, tools |
+| `~/.agsot/agent/skills/` | 36 skills |
+| `~/.agsot/agent/extensions/` | Branding, commands, tools, platoon gate |
 | `~/.agsot/agent/sessions/` | Session transcripts |
 | `~/.agsot/state/checkpoints/` | Last-good and pre-repair checkpoints |
 

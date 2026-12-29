@@ -3,9 +3,9 @@
  *
  * Gives the model an explicit, callable map of the six Assault Garden
  * platoons: their roles, owning agents, skills, MCP support, and hand-off
- * rules. The model uses this to identify which platoon owns a task before
- * planning or dispatching subagents. It is informational only; platoons are
- * a categorization scheme, not separate binaries.
+ * rules. The runtime platoon gate requires this registry to be read first on
+ * every user turn, then blocks operational tools until an owning platoon is
+ * dispatched with subagent. Platoons are not separate binaries.
  *
  * Made by 0v3r51ght.
  */
@@ -71,8 +71,9 @@ const PLATOONS = [
 
 const REGISTRY_TEXT = [
   "A.G.S.O.T PLATOON REGISTRY",
-  "Platoons categorize agents, skills, tools, and MCP servers. They are not separate binaries.",
-  "Identify the owning platoon before planning, then either do the work yourself or dispatch its agent with the subagent tool.",
+  "Runtime-enforced workflow: this registry must be read first on every user turn, then dispatch an owning platoon with the subagent tool.",
+  "The subagent tool is blocked until this registry is read. bash, powershell, edit, write, codemode, agsot_blackops, and MCP tools are blocked until a platoon dispatch succeeds.",
+  "Let the platoon perform the operational work and return evidence; do not bypass routing with direct shell.",
   "",
   ...PLATOONS.map((p) => [
     `${p.name} (${p.callsign})`,
@@ -91,7 +92,7 @@ export default function (pi: ExtensionAPI) {
     name: "agsot_platoons",
     label: "Platoon registry",
     description:
-      "List AGSOT's six platoons with their roles, owning agents, skills, and dispatch rules. Use before planning an operation or when deciding which platoon/agent owns a task.",
+      "MANDATORY first call at the start of every user turn. List AGSOT's six platoons with their roles, owning agents, skills, and dispatch rules. The runtime blocks subagent until this registry is consulted and blocks operational tools until a platoon is dispatched.",
     parameters: Type.Object({}),
     async execute() {
       return {
