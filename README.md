@@ -8,7 +8,7 @@
 
 Made by **0v3r51ght**
 
-[![Version](https://img.shields.io/badge/version-1.2.1-4ade80?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.0-4ade80?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-CC%20BY%204.0-60a5fa?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-111827?style=flat-square)](#requirements)
 
@@ -47,6 +47,7 @@ A.G.S.O.T is not a demonstration, a mock-up, or a report generator. It is a work
 - **Map a target** with passive and active recon, OSINT, enumeration, and network/system mapping.
 - **Validate findings** before acting on them, with the least invasive proof that settles the question.
 - **Execute offensive work**: exploitation, privilege escalation, lateral movement, C2, payloads, credential access, exfiltration, binary exploitation, reverse engineering, and crypto attacks.
+- **Go arbitrary**: the `agsot_blackops` tool generates reverse shells and webshells on demand, encodes exfil data into chunks, scans arbitrary text for valid BTC/ETH/Solana/WIF/xprv wallet material, and extracts credentials and secrets from loot.
 - **Audit every claim** against real command output, files, hashes, and timestamps.
 - **Protect the operator** with OPSEC review, secure communications, cleanup, and defensive monitoring.
 - **Keep the operation moving** with specialist subagents, persistent memory, browser automation, documentation lookup, web search, and a structured evidence store.
@@ -225,7 +226,7 @@ The model calls the **`agsot_platoons`** tool to read this registry, then routes
 | **1st Platoon — Tactical Unit** | Planning, scope, rules of engagement, attack strategy | `tactical-planner` | engagement-planning, rules-of-engagement, attack-strategy |
 | **2nd Platoon — Scout Unit** | Recon, OSINT, enumeration, network/system mapping | `scout` | passive-recon, active-recon, osint, network-mapping, ad-enumeration, cloud-recon |
 | **3rd Platoon — SpecOps Unit** | Validate Scout findings, investigate, focused pentesting | `specops` | web-app-pentest, api-security, network-pentest, vulnerability-validation, cloud-pentest, container-pentest, ad-attacks |
-| **4th Platoon — BlackOps Unit** | Exploitation, privesc, lateral movement, C2, payloads, credential access, exfiltration, crypto attacks | `blackops` | exploitation, payload-development, linux-privesc, windows-privesc, lateral-movement, c2, credential-access, data-exfiltration, crypto-attacks, binary-exploitation, reverse-engineering |
+| **4th Platoon — BlackOps Unit** | Exploitation, privesc, lateral movement, C2, payloads, credential access, exfiltration, crypto attacks | `blackops` | exploitation, payload-development, linux-privesc, windows-privesc, lateral-movement, c2, credential-access, data-exfiltration, crypto-attacks, binary-exploitation, reverse-engineering, arbitrary-operations |
 | **5th Platoon — Oversight Unit** | Verify facts, catch hallucinations, enforce evidence and scope | `oversight` | finding-validation, evidence-integrity, report-writing |
 | **6th Platoon — Citadel Unit** | OPSEC, secure comms, cleanup, hardening, incident response | `citadel` | opsec, secure-comms, cleanup, defensive-monitoring, incident-response |
 
@@ -239,7 +240,7 @@ Independent tasks run in parallel. Dependent tasks chain with the `{previous}` p
 
 ## Tools and skills
 
-A.G.S.O.T ships **35 skills** across the six platoons. Skills load on demand, so they do not consume context until the model needs them.
+A.G.S.O.T ships **36 skills** across the six platoons. Skills load on demand, so they do not consume context until the model needs them.
 
 Built-in A.G.S.O.T tools:
 
@@ -249,6 +250,7 @@ Built-in A.G.S.O.T tools:
 | `subagent` | Run one agent, parallel agents, or a sequential chain with isolated context. |
 | `agsot_evidence` | Create and manage an engagement evidence directory, findings, timeline, hosts, and hashes. |
 | `agsot_crypto` | Hashing, encoding, key material inspection, and crypto-analysis helpers. |
+| `agsot_blackops` | Arbitrary offensive operations: reverse shells, webshells, exfil encoding/chunking, wallet/key scanning, and credential loot extraction. |
 
 Standard tools: `read`, `bash`, `edit`, `write`, `grep`, `find`, `ls`, plus codemode and tool search.
 
@@ -304,10 +306,10 @@ agsot
   +-- Oversight ..... evidence audit and anti-hallucination
   +-- Citadel ....... OPSEC, defense, cleanup, incident response
   |
-  +-- 35 skills
+  +-- 36 skills
   +-- 6 specialist agents
   +-- 10 MCP servers
-  +-- evidence + crypto + subagent + platoon tools
+  +-- evidence + crypto + blackops + subagent + platoon tools
 ```
 
 Runtime layout after install:
@@ -445,8 +447,8 @@ To keep your sessions and evidence, back up `~/.agsot/agent` first.
 ├── bin/                    launcher and admin commands
 ├── config/
 │   ├── agents/             six platoon agents
-│   ├── extensions/         branding, commands, evidence, crypto, subagent, platoons
-│   ├── skills/             35 skills in six platoon folders
+│   ├── extensions/         branding, commands, evidence, crypto, blackops, subagent, platoons
+│   ├── skills/             36 skills in six platoon folders
 │   ├── AGENTS.md           operating posture and orchestration loop
 │   ├── mcp.json            ten MCP servers
 │   ├── models.json         provider catalog and fallbacks

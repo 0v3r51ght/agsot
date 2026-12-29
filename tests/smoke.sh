@@ -12,7 +12,7 @@ bad() { printf "  \033[31mFAIL\033[0m %s\n" "$*"; fail=$((fail+1)); }
 check() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else bad "$1"; fi; }
 
 echo "AGSOT SMOKE TESTS"
-check "VERSION is 1.2.1" "[ \"\$(cat '$ROOT/VERSION')\" = 1.2.1 ]"
+check "VERSION is 1.3.0" "[ \"\$(cat '$ROOT/VERSION')\" = 1.3.0 ]"
 check "package version matches VERSION" "python3 -c 'import json,sys;assert json.load(open(sys.argv[1]))[\"version\"]==open(sys.argv[2]).read().strip()' '$ROOT/package.json' '$ROOT/VERSION'"
 check "installer syntax" "bash -n '$ROOT/install.sh'"
 for f in "$ROOT"/bin/agsot*; do
@@ -23,6 +23,8 @@ check "repair script syntax" "$NODE_BIN --check '$ROOT/scripts/repair-sessions.m
 check "runtime guard test syntax" "$NODE_BIN --check '$ROOT/tests/runtime-guard.test.mjs'"
 check "runtime models test syntax" "$NODE_BIN --check '$ROOT/tests/runtime-models.test.mjs'"
 check "runtime auth test syntax" "$NODE_BIN --check '$ROOT/tests/runtime-auth.test.mjs'"
+check "blackops helper syntax" "$NODE_BIN --check '$ROOT/config/extensions/agsot-blackops-lib.mjs'"
+check "blackops test syntax" "$NODE_BIN --check '$ROOT/tests/blackops.test.mjs'"
 check "agsot-repair executable" "[ -x '$ROOT/bin/agsot-repair' ]"
 check "settings.json parses" "python3 -c 'import json,sys;json.load(open(sys.argv[1]))' '$ROOT/config/settings.json'"
 check "models.json parses" "python3 -c 'import json,sys;json.load(open(sys.argv[1]))' '$ROOT/config/models.json'"
@@ -57,6 +59,10 @@ check "blank API key disconnect markers in runtime patch" "grep -q 'AGSOT_EMPTY_
 check "blank API key disconnect markers in doctor" "grep -q 'AGSOT_EMPTY_KEY_DISCONNECT_V1' '$ROOT/bin/agsot-doctor'"
 check "README documents blank key disconnect" "grep -qi 'blank API key' '$ROOT/README.md' && grep -qi 'disconnect' '$ROOT/README.md'"
 check "README documents FREE/PAID billing" "grep -q 'FREE' '$ROOT/README.md' && grep -q 'PAID' '$ROOT/README.md' && grep -q 'agsot --list-models' '$ROOT/README.md'"
+check "blackops extension registers tool" "grep -q 'agsot_blackops' '$ROOT/config/extensions/agsot-blackops.ts' && grep -q 'agsot-blackops-lib.mjs' '$ROOT/config/extensions/agsot-blackops.ts'"
+check "blackops helper installed on update" "grep -q 'agsot-blackops-lib.mjs' '$ROOT/install.sh'"
+check "blackops skill registered" "grep -q 'arbitrary-operations' '$ROOT/config/extensions/agsot-platoons.ts' && [ -f '$ROOT/config/skills/4-blackops/arbitrary-operations/SKILL.md' ]"
+check "README documents arbitrary operations" "grep -q 'agsot_blackops' '$ROOT/README.md' && grep -q 'arbitrary-operations' '$ROOT/README.md'"
 check "HexStrike log rotation" "grep -q 'rotate_log' '$ROOT/bin/agsot-hexstrike'"
 check "updater uses atomic installer source swap" "! grep -q 'cp -a.*src' '$ROOT/bin/agsot-update' && grep -q 'install.sh' '$ROOT/bin/agsot-update'"
 

@@ -124,3 +124,15 @@ Then:
 - `/compact` on an empty session: `Nothing to compact (session too small)`.
 - `/mcp` when a package is missing: server marked failed; `agsot doctor`
   reinstalls MCP packages.
+
+## BlackOps helper tests
+
+Run the offline BlackOps generator/analyzer checks:
+
+```bash
+node tests/blackops.test.mjs
+```
+
+Covers reverse shells for all supported shell types, payload encodings,
+webshells, exfil encoding/chunking, wallet validation, and credential loot
+extraction. No network access is used.

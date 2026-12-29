@@ -196,6 +196,7 @@ seed themes
 if [ "$UPDATE" = 1 ]; then
   mkdir -p "$AGSOT_HOME/agent/extensions" "$AGSOT_HOME/agent/agents" "$AGSOT_HOME/agent/skills"
   cp -f "$AGSOT_HOME/src/config/extensions/"agsot-*.ts "$AGSOT_HOME/agent/extensions/" 2>/dev/null || true
+  cp -f "$AGSOT_HOME/src/config/extensions/agsot-blackops-lib.mjs" "$AGSOT_HOME/agent/extensions/" 2>/dev/null || true
   if [ -d "$AGSOT_HOME/src/config/extensions/agsot-subagent" ]; then
     rm -rf "$AGSOT_HOME/agent/extensions/agsot-subagent"
     cp -R "$AGSOT_HOME/src/config/extensions/agsot-subagent" "$AGSOT_HOME/agent/extensions/"
@@ -278,7 +279,7 @@ cat <<BANNER
  ██║  ██║╚██████╔╝███████║╚██████╔╝   ██║
  ╚═╝  ╚═╝ ╚═════╝ ╚══════╝ ╚═════╝    ╚═╝
 
-  A.G.S.O.T  $(cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo 1.2.1)
+  A.G.S.O.T  $(cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo 1.3.0)
   Assault Garden Special Operations Toolkit
   Made by 0v3r51ght
 

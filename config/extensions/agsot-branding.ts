@@ -12,7 +12,7 @@ function header(theme: Theme): string[] {
   const a = (s: string) => theme.fg("accent", s);
   const g = (s: string) => theme.fg("success", s);
   const d = (s: string) => theme.fg("dim", s);
-  const version = process.env.AGSOT_VERSION ?? "1.2.1";
+  const version = process.env.AGSOT_VERSION ?? "1.3.0";
   return [
     a("  █████╗  ██████╗ ███████╗ ██████╗ ████████╗"),
     a(" ██╔══██╗██╔════╝ ██╔════╝██╔═══██╗╚══██╔══╝"),

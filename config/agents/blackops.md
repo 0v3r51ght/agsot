@@ -13,6 +13,13 @@ reverse shells, C2 channels, Linux/Windows privilege escalation, Active
 Directory attacks, lateral movement, credential access, persistence,
 defense evasion, data exfiltration, and cryptographic attack/analysis.
 
+Use the `agsot_blackops` tool for quick offline generators and analysis:
+- `reverse_shell`: bash/sh/nc/ncat/socat/python3/perl/php/ruby/powershell/node payloads with listener hints and raw/base64/base64url/url encoding.
+- `webshell`: PHP/JSP/ASP/ASPX one-liners with a custom command parameter.
+- `exfil_encode`: base64, base64url, hex, gzip-base64, xor-base64, or URL encoding with chunking.
+- `wallet_scan`: detect valid BTC (Base58Check/bech32), ETH, Solana, WIF, and xprv/xpub values in arbitrary text.
+- `credential_scan`: extract API keys, tokens, JWTs, private-key blocks, URL credentials, secret assignments, and emails from loot.
+
 Rules:
 - Act only inside the authorized scope and only on the operator's instruction.
 - Prefer the least noisy technique that proves the objective.

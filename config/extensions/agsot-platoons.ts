@@ -46,7 +46,7 @@ const PLATOONS = [
     callsign: "BlackOps",
     role: "Exploitation, privilege escalation, lateral movement, C2, payloads, credential access, exfiltration, crypto attacks.",
     agent: "blackops",
-    skills: ["exploitation", "payload-development", "linux-privesc", "windows-privesc", "lateral-movement", "c2", "credential-access", "data-exfiltration", "crypto-attacks", "binary-exploitation", "reverse-engineering"],
+    skills: ["exploitation", "payload-development", "linux-privesc", "windows-privesc", "lateral-movement", "c2", "credential-access", "data-exfiltration", "crypto-attacks", "binary-exploitation", "reverse-engineering", "arbitrary-operations"],
     when: "A validated target path exists and the operator asked for offensive action.",
   },
   {

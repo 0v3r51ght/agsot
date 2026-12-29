@@ -2,6 +2,29 @@
 
 All notable changes to A.G.S.O.T are documented here.
 
+## [1.3.0] - 2026-12-29 — Arbitrary Input (Arbitrary Operations)
+
+### Added
+
+- New `agsot_blackops` tool for arbitrary offensive operations:
+  - `reverse_shell`: bash, sh, nc, ncat, socat, python3, perl, php, ruby,
+    powershell, and node payloads with listener hints and raw/base64/
+    base64url/url encoding (PowerShell uses UTF-16LE `-EncodedCommand`).
+  - `webshell`: PHP, JSP, ASP, and ASPX one-liners with a custom command
+    parameter.
+  - `exfil_encode`: base64, base64url, hex, gzip-base64, xor-base64, and URL
+    encoding with chunking and decode hints.
+  - `wallet_scan`: validate BTC Base58Check/bech32, ETH, Solana, WIF, and
+    xprv/xpub material found in arbitrary input.
+  - `credential_scan`: extract API keys, tokens, JWTs, private-key blocks,
+    URL credentials, secret assignments, and emails from loot.
+- New `arbitrary-operations` BlackOps skill (36 skills total) and expanded
+  BlackOps agent instructions. AGSOT branding, harness, and existing
+  extensions are unchanged.
+- Offline regression test `tests/blackops.test.mjs` covering all shell types,
+  encodings, webshells, exfil round-trips, wallet validation, and credential
+  extraction.
+
 ## [1.2.1] - 2026-12-27
 
 ### Fixed
