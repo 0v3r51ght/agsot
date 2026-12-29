@@ -1,15 +1,15 @@
 /**
- * AGSOT Subagent Tool - Delegate tasks to the six platoons
+ * AGSOT Platoon Dispatch Tool (`subagent`)
  *
- * Spawns a separate `pi` process for each subagent invocation,
- * giving it an isolated context window.
+ * Isolated-session runner for the six platoon agents. Spawns a separate `pi`
+ * process for each invocation, giving it an isolated context window.
  *
  * Supports three modes:
  *   - Single: { agent: "name", task: "..." }
  *   - Parallel: { tasks: [{ agent: "name", task: "..." }, ...] }
  *   - Chain: { chain: [{ agent: "name", task: "... {previous} ..." }, ...] }
  *
- * Uses JSON mode to capture structured output from subagents.
+ * Uses JSON mode to capture structured output from the spawned platoon agent.
  */
 
 import { spawn } from "node:child_process";
@@ -617,10 +617,11 @@ export default function (pi: ExtensionAPI) {
 
 	pi.registerTool({
 		name: "subagent",
-		label: "Subagent",
+		label: "Platoon dispatch",
 		description: [
-			"MANDATORY: call agsot_platoons first, then dispatch the owning platoon here; the runtime blocks this tool until the registry is consulted.",
-			"Delegate tasks to specialized subagents with isolated context.",
+			"Isolated-session runner for AGSOT platoon agents (tactical-planner, scout, specops, blackops, oversight, citadel). The platoon is the unit; subagent is only the runner tool.",
+			"On operational turns call agsot_platoons first, then dispatch the owning platoon here; the runtime blocks this tool on those turns until the registry is consulted. On non-operational turns platoons are optional.",
+			"Delegate tasks to specialized agents with isolated context.",
 			"Modes: single (agent + task), parallel (tasks array), chain (sequential with {previous} placeholder).",
 			`Default agent scope is "user" (from ${path.join(getAgentDir(), "agents")}).`,
 			`To enable project-local agents in ${CONFIG_DIR_NAME}/agents, set agentScope: "both" (or "project").`,

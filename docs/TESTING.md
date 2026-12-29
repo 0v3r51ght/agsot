@@ -33,9 +33,15 @@ variants, rejects invalid witness versions, and verifies compressed WIF keys
 against an independently generated checksum-valid fixture.
 
 `tests/runtime-platoons.test.mjs` is an end-to-end check against the installed
-runtime. It starts a local mock OpenAI-compatible server and verifies:
+runtime. It imports `isOperationalPrompt` and checks the prompt-classifier
+table, then starts a local mock OpenAI-compatible server and verifies:
 
-- direct `bash` is blocked with a platoon-gate message and never executes;
+- ordinary questions, explanations, and coding prompts are classified
+  non-operational; a non-operational `bash` call runs without reading the
+  registry and receives the inactive-gate reminder;
+- operational prompts (including operation continuations) get the active-gate
+  reminder, block direct `bash` with a platoon-gate message, and never execute
+  it;
 - `subagent` is blocked until `agsot_platoons` has been called, with no child
   session spawned;
 - `bash` remains blocked after reading the registry until a platoon dispatch
@@ -106,7 +112,7 @@ It prints `SKIP` when no installed runtime is found.
 
 - `agsot_platoons`: model called it and returned `scout` for the 2nd Platoon — Scout Unit.
 - `subagent`: single, parallel, and chain modes; child failure preserves stderr.
-- Platoon gate: direct `bash` and pre-registry `subagent` blocked; registry call plus `scout` dispatch unlocked main-session `bash`; child `scout` executed its own `bash`.
+- Platoon gate: operational direct `bash` and pre-registry `subagent` blocked; non-operational `bash` ran ungated; registry call plus `scout` dispatch unlocked main-session `bash`; child `scout` executed its own `bash`. The `subagent` tool is labelled **Platoon dispatch**; the six platoons remain the routing units.
 - `agsot_evidence`: created engagement directory, findings, timeline, hosts, and hashes.
 - `agsot_crypto`: hash, encode, and decode helpers.
 - HexStrike: `/mcp` shows 150 tools; model called `mcp__hexstrike__server_health` and confirmed nmap, nuclei, sqlmap, hydra, nikto, and masscan available. Health reported 34/127 tools installed and all 8 essential tools available.

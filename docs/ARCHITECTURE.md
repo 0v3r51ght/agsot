@@ -18,7 +18,7 @@ work benefits from isolated context, and audits the result before reporting.
 | Tactical | Scout | SpecOps | BlackOps | Oversight | Citadel|
 +-----------------------------------------------------------+
 | Tools and integrations                                    |
-| subagent | evidence | crypto | platoons | 10 MCP servers    |
+| subagent runner | evidence | crypto | platoons + gate   | 10 MCP servers |
 +-----------------------------------------------------------+
 | Runtime                                                   |
 | config, sessions, model catalog, provider auth            |
@@ -29,20 +29,29 @@ work benefits from isolated context, and audits the result before reporting.
 
 `agsot_platoons` is a tool, not a UI badge. It returns the authoritative map of
 platoon roles, owning agents, skills, and dispatch rules. `AGENTS.md` instructs
-the model to call it before planning or guessing an agent name. This keeps
-routing model-driven and prevents stale UI state from pretending to know what
-the operation is doing.
+the model to call it on operational turns before planning or guessing an agent
+name. This keeps routing model-driven and prevents stale UI state from
+pretending to know what the operation is doing.
 
-`config/extensions/agsot-platoon-guard.ts` enforces that workflow at runtime.
-On every user turn it resets routing state. Its `tool_call` hook blocks
-`subagent` until `agsot_platoons` succeeds, and blocks `bash`, `powershell`,
-`edit`, `write`, `codemode`, BlackOps, and MCP tools until a platoon `subagent`
-dispatch succeeds. The gate appends an enforced-routing reminder to the system
-prompt at the start of the turn.
+The six platoons (Tactical, Scout, SpecOps, BlackOps, Oversight, Citadel) are
+the routing units. `subagent` is only the isolated-session runner that executes
+a platoon's agent; the two terms are not interchangeable.
 
-## Subagents
+`config/extensions/agsot-platoon-guard.ts` enforces the workflow at runtime.
+On each user turn, `before_agent_start` classifies the prompt with
+`isOperationalPrompt`. On an operational turn it resets routing state, appends
+an active-gate reminder to the system prompt, blocks `subagent` in `tool_call`
+until `agsot_platoons` succeeds, and blocks `bash`, `powershell`, `edit`,
+`write`, `codemode`, BlackOps, and MCP tools until a platoon dispatch succeeds.
+On a non-operational turn (ordinary conversation, explanations, or
+non-security coding) it marks the gate inactive and blocks nothing, so platoons
+remain optional. Operation continuations such as "continue the work from last
+session" keep the gate active, and follow-up turns inherit the previous
+operational state unless the user clearly switches to a non-operational task.
 
-The `subagent` tool spawns an isolated child session for an agent. It supports:
+## Subagent runner
+
+The `subagent` tool spawns an isolated child session for a platoon agent. It supports:
 
 - `single`: one agent and one task.
 - `parallel`: up to eight tasks, four at a time.

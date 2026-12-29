@@ -1,14 +1,16 @@
 /**
  * A.G.S.O.T Runtime Platoon Gate
  *
- * Makes platoon routing mandatory instead of advisory:
- *   1. agsot_platoons must be called in the current user turn.
- *   2. subagent is blocked until the registry has been read.
+ * Enforces platoon routing only on operational user turns:
+ *   1. agsot_platoons must be called in the current operational turn.
+ *   2. subagent (the isolated-session runner) is blocked until the registry
+ *      has been read.
  *   3. bash, powershell, edit, write, codemode, BlackOps, and MCP tools are
- *      blocked until a platoon subagent has been dispatched successfully.
+ *      blocked until a platoon agent has been dispatched successfully.
  *
- * Child platoon processes inherit AGSOT_PLATOON_INTERNAL=1 from the subagent
- * tool and bypass this gate so they can execute their own tools.
+ * Ordinary conversation, explanations, and non-security work are ungated so
+ * platoons are optional when not needed. Child platoon processes inherit
+ * AGSOT_PLATOON_INTERNAL=1 from the subagent tool and bypass this gate.
  *
  * Made by 0v3r51ght.
  */
@@ -32,6 +34,36 @@ const GATED_TOOLS = new Set([
   "agsot_blackops",
 ]);
 
+const CONCRETE_TARGET_RE =
+  /(?:https?:\/\/|www\.)|\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b|\blocalhost(?::\d+)?\b|\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|co|ai|app|dev|xyz|info|biz|me|tv|gg|uk|us|de|fr|ru|ch|se|no|nl|eu|ca|au|jp|cn|in|br|it|es|pl|be|at|dk|fi|cz|tr|za|site|online|tech|store|shop|club|finance|exchange|bank|cloud|edu|gov|mil)\b/i;
+
+const TARGET_RE =
+  /(?:https?:\/\/|www\.)|\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b|\blocalhost(?::\d+)?\b|\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|co|ai|app|dev|xyz|info|biz|me|tv|gg|uk|us|de|fr|ru|ch|se|no|nl|eu|ca|au|jp|cn|in|br|it|es|pl|be|at|dk|fi|cz|tr|za|site|online|tech|store|shop|club|finance|exchange|bank|cloud|edu|gov|mil)\b|\b(?:targets?|hosts?|servers?|sites?|websites?|web\s*apps?|webapps?|domains?|subdomains?|ports?|services?|networks?|subnets?|endpoints?|apis?|machines?|boxes?|databases?|dbs?|credentials?|passwords?|hashes?|wallets?|exchanges?|protocols?|accounts?|clusters?|containers?|buckets?|active\s+directory|kerberos|ldap|smb|dns|certificates?|smart\s+contracts?|crypto|coins?|currenc(?:y|ies)|funds?|secrets?|api\s+keys?|private\s+keys?|ssh\s+keys?|repos?|repositories?)\b/i;
+
+const STRONG_OPERATION_RE =
+  /\b(?:hack\w*|attack\w*|exploit\w*|compromis\w*|breach\w*|infiltrat\w*|intru\w*|penetrat\w*|takeover|take\s+over|hijack\w*|get\s+(?:root|shell|access|admin|rce|user)|vulnerab\w*|vunerab\w*|vulns?|cve-\d{4}-\d+|zero[- ]day|0day|payloads?|reverse\s+shell|bind\s+shell|web\s*shells?|sql\s*injection|sqli|xss|cross[- ]site\s+scripting|ssrf|csrf|xxe|\brce\b|remote\s+code\s+execution|\blfi\b|\brfi\b|\bidor\b|\bssti\b|open\s+redirect|auth(?:entication)?\s+bypass|privilege\s+escalation|privesc|lateral\s+movement|command\s+and\s+control|\bc2\b|exfiltrat\w*|pass[- ]the[- ]hash|kerberoast\w*|golden\s+ticket|silver\s+ticket|\bntlm\b|domain\s+takeover|subdomain\s+takeover|cache\s+poisoning|request\s+smuggling|deseriali[sz]ation|buffer\s+overflow|heap\s+overflow|binary\s+exploitation|reverse\s+engineering|malware|ransomware|rootkit|keylogger|anti[- ]forensics|red\s+team|blue\s+team|purple\s+team|penetration\s+test\w*|pentest\w*|pen[- ]test\w*|security\s+(?:assessment|audit|test\w*|review)|attack\s+surface|threat\s+(?:model\w*|hunt\w*)|incident\s+response|\bdfir\b|forensic\w*|indicators?\s+of\s+compromise|\biocs?\b|\bosint\b|open[- ]source\s+intelligence|social\s+engineering|phishing|brute[- ]?force\w*|password\s+crack\w*|credential\s+stuffing|fuzz(?:ing|er)?|honeypot|bug\s+bounty|\bctf\b|capture\s+the\s+flag|crypto\s+heist|heist|steal\w*|stol(?:e|en)|drain\w*|rug\s+pull|reentrancy|flash\s*loan|credential\s+(?:access|dump\w*|harvest\w*)|recon(?:naissance)?)\b|\b(?:nmap|masscan|rustscan|sqlmap|hydra|medusa|ncrack|metasploit|msfconsole|searchsploit|nikto|gobuster|ffuf|feroxbuster|dirb|dirsearch|hashcat|mimikatz|impacket|bloodhound|cobalt\s+strike|wireshark|tcpdump|aircrack(?:-ng)?|wifite|bettercap|responder|crackmapexec|netexec|enum4linux|evil-winrm|subfinder|amass|assetfinder|httpx|naabu|nuclei|dnsx|shodan|censys|whois|whatweb|wafw00f|burp(?:\s+suite)?|owasp\s+zap|zaproxy)\b/i;
+
+const SECURITY_ACTION_RE =
+  /\b(?:scan\w*|recon(?:naissance)?|enumerat\w*|probe\w*|fingerprint\w*|discover\w*|hunt\w*|map\w*|dump\w*|extract\w*|steal\w*|stol(?:e|en)|drain\w*|harvest\w*|bypass\w*|escalat\w*|pivot\w*|persist\w*|poison\w*|phish\w*|intercept\w*|sniff\w*|spoof\w*|crack\w*|brute[- ]?force\w*|fuzz\w*|triage|harden\w*|defend\w*|contain\w*|recover\w*|remediat\w*|clean\s*up|get\s+access|gain\s+access|get\s+into|take\s+control)\b/i;
+
+const ACTION_RE =
+  /\b(?:scan\w*|recon(?:naissance)?|enumerat\w*|probe\w*|fingerprint\w*|discover\w*|identif\w*|find\w*|look\w*\s+for|search\w*\s+for|hunt\w*|investigat\w*|explor\w*|research\w*|analyz\w*|analys\w*|inspect\w*|assess\w*|audit\w*|review\w*|check\w*|test\w*|verif\w*|validat\w*|evaluat\w*|map\w*|dump\w*|extract\w*|steal\w*|stol(?:e|en)|drain\w*|harvest\w*|access\w*|get\s+access|gain\s+access|get\s+into|bypass\w*|escalat\w*|pivot\w*|persist\w*|monitor\w*|harden\w*|defend\w*|protect\w*|contain\w*|eradicate|remediat\w*|respond\w*|triage|recover\w*|clean\s*up|exploit\w*|attack\w*|hack\w*|compromis\w*|breach\w*|infiltrat\w*|intru\w*|take\s+over|takeover|hijack\w*|crack\w*|fuzz\w*|brute[- ]?force\w*)\b/i;
+
+const DEV_TASK_RE =
+  /\b(?:readme|markdown|unit\s+tests?|integration\s+tests?|test\s+suite|typescript|javascript|python|react|node\.?js|npm|pip|cargo|compile|refactor|stack\s+trace|exception|error|bug|commit|component|function|class|schema|json|response|css|html|frontend|backend)\b/i;
+
+const DEFINITIONAL_QUESTION_RE =
+  /^\s*(?:what(?:'s|\s+(?:is|are|does|do))|why\s+(?:is|are|does|do)|how\s+(?:does|do|is|are|to)|explain\b|describe\b|define\b|tell\s+me\s+about\b|compare\b|difference\s+between\b|can\s+you\s+(?:explain|describe|tell\s+me\s+about))\b/i;
+
+const CONTINUATION_CUE_RE = /\b(?:continue|contnue|resume|pick\s+up|carry\s+on|keep\s+going|go\s+on|proceed)\b/i;
+const OPERATION_NOUN_RE =
+  /\b(?:work|operation|engagement|mission|assessment|pentest|pen[- ]?test|recon|attack|session|task|job|hunt|target|last\s+session|where\s+we\s+left\s+off)\b/i;
+
+const CLEAR_NON_OPERATION_RE =
+  /^\s*(?:hi|hello|hey|thanks|thank\s+you|ok(?:ay)?|cool|nice|great|got\s+it|understood|yes|no|sure|fine)\b[.!?\s]*$/i;
+const NEW_NON_OPERATION_TASK_RE =
+  /^\s*(?:write|create|build|implement|refactor|fix|debug|add|update|remove|rename|document|draft|compose|translate|summari[sz]e|explain|describe|make(?!\s+sure))\b/i;
+
 function isGatedTool(name: string): boolean {
   return GATED_TOOLS.has(name) || name.startsWith("mcp__") || name.startsWith("hexstrike");
 }
@@ -53,34 +85,97 @@ function dispatchedAgents(input: unknown): string[] {
   return names;
 }
 
-const SYSTEM_REMINDER = [
+/**
+ * Runtime prompt classifier: true only when the user asks for an operation.
+ * short: keyword classifier, upgrade to model-assisted triage if prompts
+ * misfire on niche operational phrasing.
+ */
+export function isOperationalPrompt(prompt: string, previousOperational = false): boolean {
+  const text = String(prompt ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return false;
+
+  if (CONTINUATION_CUE_RE.test(text) && OPERATION_NOUN_RE.test(text)) return true;
+
+  if (previousOperational) {
+    if (CLEAR_NON_OPERATION_RE.test(text)) return false;
+    if (
+      DEFINITIONAL_QUESTION_RE.test(text) &&
+      !CONCRETE_TARGET_RE.test(text) &&
+      !STRONG_OPERATION_RE.test(text)
+    ) {
+      return false;
+    }
+    if (
+      NEW_NON_OPERATION_TASK_RE.test(text) &&
+      !STRONG_OPERATION_RE.test(text) &&
+      !CONCRETE_TARGET_RE.test(text) &&
+      !SECURITY_ACTION_RE.test(text)
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  if (DEFINITIONAL_QUESTION_RE.test(text) && !CONCRETE_TARGET_RE.test(text)) return false;
+
+  if (
+    DEV_TASK_RE.test(text) &&
+    !STRONG_OPERATION_RE.test(text) &&
+    !CONCRETE_TARGET_RE.test(text) &&
+    !SECURITY_ACTION_RE.test(text)
+  ) {
+    return false;
+  }
+
+  if (STRONG_OPERATION_RE.test(text)) return true;
+  return ACTION_RE.test(text) && TARGET_RE.test(text);
+}
+
+const OPERATION_REMINDER = [
   "## Runtime platoon gate (enforced)",
   "",
-  "PLATOON GATE ACTIVE: At the start of every user turn, call `agsot_platoons`, then dispatch the owning platoon with `subagent`. The runtime blocks `subagent` until `agsot_platoons` is called, and blocks `bash`, `powershell`, `edit`, `write`, `codemode`, `agsot_blackops`, and MCP tools until a platoon subagent succeeds. Delegate operational work to the platoon; do not bypass routing with direct shell.",
+  "PLATOON GATE ACTIVE: This user turn prompts an operation. Call `agsot_platoons` first, then dispatch the owning platoon with the `subagent` tool (the isolated-session runner). The runtime blocks `subagent` until `agsot_platoons` is called, and blocks `bash`, `powershell`, `edit`, `write`, `codemode`, `agsot_blackops`, and MCP tools until a platoon agent succeeds. Delegate operational work to the platoon; do not bypass routing with direct shell. Platoons are the units; `subagent` is only the runner tool.",
+].join("\n");
+
+const NON_OPERATION_REMINDER = [
+  "## Runtime platoon gate (inactive)",
+  "",
+  "PLATOON GATE INACTIVE: No operation detected in this user turn. Platoons are optional here; do not invoke `agsot_platoons` or dispatch a platoon unless you genuinely need one.",
 ].join("\n");
 
 export default function agsotPlatoonGuard(pi: ExtensionAPI) {
   if (process.env[INTERNAL_ENV]) return;
 
+  let gateActive = false;
+  let previousOperational = false;
   let platoonsConsulted = false;
   let platoonDispatched = false;
 
   pi.on("before_agent_start", (event) => {
     platoonsConsulted = false;
     platoonDispatched = false;
+    gateActive = false;
     if (event.messageType !== "user") return;
-    if (event.systemPrompt.includes("PLATOON GATE ACTIVE")) return;
-    return { systemPrompt: `${event.systemPrompt}\n\n${SYSTEM_REMINDER}` };
+
+    gateActive = isOperationalPrompt(event.prompt, previousOperational);
+    previousOperational = gateActive;
+    const marker = gateActive ? "PLATOON GATE ACTIVE" : "PLATOON GATE INACTIVE";
+    if (event.systemPrompt.includes(marker)) return;
+    return {
+      systemPrompt: `${event.systemPrompt}\n\n${gateActive ? OPERATION_REMINDER : NON_OPERATION_REMINDER}`,
+    };
   });
 
   pi.on("tool_call", (event) => {
+    if (!gateActive) return;
     if (event.toolName === "agsot_platoons") return;
 
     if (event.toolName === "subagent") {
       if (!platoonsConsulted) {
         return {
           block: true,
-          reason: "Blocked by AGSOT platoon gate: call agsot_platoons first to identify the owning platoon, then dispatch that platoon with subagent.",
+          reason:
+            "Blocked by AGSOT platoon gate: call agsot_platoons first to identify the owning platoon, then dispatch it with the subagent tool (the platoon runner).",
         };
       }
       return;
@@ -91,14 +186,14 @@ export default function agsotPlatoonGuard(pi: ExtensionAPI) {
     if (!platoonsConsulted) {
       return {
         block: true,
-        reason: `Blocked by AGSOT platoon gate: call agsot_platoons first, then dispatch the owning platoon with subagent before using ${event.toolName}.`,
+        reason: `Blocked by AGSOT platoon gate: call agsot_platoons first, then dispatch the owning platoon with the subagent tool before using ${event.toolName}.`,
       };
     }
 
     if (!platoonDispatched) {
       return {
         block: true,
-        reason: `Blocked by AGSOT platoon gate: dispatch the owning platoon with subagent (tactical-planner, scout, specops, blackops, oversight, or citadel) before using ${event.toolName}.`,
+        reason: `Blocked by AGSOT platoon gate: dispatch the owning platoon with the subagent tool (tactical-planner, scout, specops, blackops, oversight, or citadel) before using ${event.toolName}.`,
       };
     }
   });

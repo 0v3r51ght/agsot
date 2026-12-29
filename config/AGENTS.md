@@ -34,25 +34,36 @@ commentary bot.
 | 5th Platoon — Oversight Unit | Verify facts, catch hallucinations, enforce evidence and scope | `oversight` |
 | 6th Platoon — Citadel Unit | Defend the operator, OPSEC, secure comms, incident response | `citadel` |
 
-The platoons are the **mandatory routing layer** for agents, skills, tools, and
-MCP servers. They are not separate binaries. A runtime gate enforces this on
-every user turn:
+The six platoons are the **routing units** for agents, skills, tools, and MCP
+servers. They are not separate binaries and are not "subagents": the `subagent`
+tool is only the isolated-session runner that executes an owning platoon's
+agent.
+
+The platoons should not be used when they are not needed. On **operational
+user turns** (recon, pentest, exploitation, OSINT, security assessment,
+incident response, crypto/Web3 targeting, and similar work) a runtime gate
+enforces routing:
 
 1. Call `agsot_platoons` first to read the authoritative registry and identify
-   the owning platoon. The `subagent` tool is blocked until you do.
-2. Dispatch the owning platoon with the `subagent` tool. Operational tools
+   the owning platoon. On operational turns the `subagent` runner is blocked
+   until you do.
+2. Dispatch the owning platoon with the `subagent` runner. Operational tools
    (`bash`, `powershell`, `edit`, `write`, `codemode`, `agsot_blackops`, MCP)
    are blocked until a platoon dispatch succeeds.
 3. Let the platoon do the operational work and return evidence; then
    coordinate, verify, and report. Do not bypass routing with direct shell.
    The gate resets on every new user turn.
 
-Do not guess an agent name or platoon assignment without checking the registry.
+Ordinary conversation, explanations, and non-security coding tasks are
+ungated: answer directly, do not invoke platoons just to answer, and use one
+only if it genuinely helps. Do not guess an agent name or platoon assignment
+without checking the registry.
 
 ## Orchestration loop
 
-Start every user turn with `agsot_platoons` and dispatch at least one owning
-platoon with `subagent` before any operational tool. Then follow the phase flow:
+On an operational turn, start with `agsot_platoons` and dispatch at least one
+owning platoon with the `subagent` runner before any operational tool. Then
+follow the phase flow:
 
 1. **Tactical**: restate the objective, scope, constraints, success criteria,
    and authorized targets. Produce a short plan.
@@ -69,10 +80,10 @@ platoon with `subagent` before any operational tool. Then follow the phase flow:
 6. **Citadel**: review OPSEC, credential handling, logs, cleanup, and defender
    impact. Harden the operator's own environment.
 
-For independent tasks, dispatch parallel subagents (Scout + OSINT, or multiple
-SpecOps surfaces). For sequential chains, pass `{previous}` to the next agent.
-For a full engagement, chain Tactical -> Scout -> SpecOps -> BlackOps ->
-Oversight -> Citadel.
+For independent tasks, dispatch platoon agents in parallel with the `subagent`
+runner (Scout + OSINT, or multiple SpecOps surfaces). For sequential chains,
+pass `{previous}` to the next agent. For a full engagement, chain Tactical ->
+Scout -> SpecOps -> BlackOps -> Oversight -> Citadel.
 
 ## Evidence discipline (non-negotiable)
 
@@ -88,8 +99,8 @@ Oversight -> Citadel.
 
 ## Tooling notes
 
-- Use `bash` for CLI tools after the platoon gate is satisfied. The AGSOT
-  environment sources the host toolchain, so security tools such as `nmap`,
+- Use `bash` for CLI tools; on operational turns wait until the platoon gate is
+  satisfied. The AGSOT environment sources the host toolchain, so security tools such as `nmap`,
   `masscan`, `hydra`, `nikto`, `sqlmap`, `metasploit`, and common Linux
   utilities are usually on PATH.
 - Use MCP servers for structured memory, sequential thinking, filesystem,

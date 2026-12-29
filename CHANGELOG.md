@@ -2,6 +2,36 @@
 
 All notable changes to A.G.S.O.T are documented here.
 
+## [1.3.3] - 2026-12-29 — Operation-Scoped Platoon Gate
+
+### Fixed
+
+- Platoons are no longer forced on ordinary conversation, explanations, or
+  non-security coding. The runtime gate now classifies each user prompt as
+  operational or non-operational; non-operational turns are ungated and get a
+  `PLATOON GATE INACTIVE` reminder so platoons stay optional.
+- Operational prompts (recon, pentest, exploitation, OSINT, security
+  assessment, incident response, crypto/Web3 targeting, typo variants, tool
+  names, and continuations such as "continue the work from last session") keep
+  the enforced registry -> platoon dispatch -> operational tools workflow.
+- Follow-up turns inherit the previous operational state unless the user
+  clearly switches to a non-operational question or task.
+
+### Changed
+
+- Clarified terminology everywhere: the six **platoons** are the routing units;
+  the `subagent` tool is only the isolated-session runner for a platoon agent,
+  now labelled **Platoon dispatch** in the UI. AGENTS.md, registry output,
+  tool descriptions, README, architecture, and testing docs updated.
+- README and docs describe the conditional gate instead of mandatory routing
+  on every turn.
+
+### Tests
+
+- `tests/runtime-platoons.test.mjs` now checks the prompt classifier table,
+  inactive gate on non-operational prompts (ungated shell runs), active gate
+  and operational continuation blocking, and the full platoon flow.
+
 ## [1.3.2] - 2026-12-29 — Enforced Platoon Routing
 
 ### Fixed

@@ -7,7 +7,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const home = process.env.AGSOT_HOME || path.join(os.homedir(), ".agsot");
@@ -23,6 +23,40 @@ for (const file of ["agsot-platoons.ts", "agsot-platoon-guard.ts"]) {
 }
 const subagentDir = path.join(extensionsDir, "agsot-subagent");
 assert.ok(fs.existsSync(path.join(subagentDir, "index.ts")), "missing subagent extension");
+
+const { isOperationalPrompt } = await import(pathToFileURL(path.join(extensionsDir, "agsot-platoon-guard.ts")).href);
+const classifierCases = [
+  [true, "try hack azte.co and get admin", false],
+  [true, "explore the coins and diffrenet currency on defillama.com and see what coins have vunerabilities", false],
+  [true, "identify good crypto targets sites, protocols etc for crypto heist", false],
+  [true, "continue the work from last session", false],
+  [true, "continue", true],
+  [true, "progress report", true],
+  [true, "make sure you use all capabilities available to you", true],
+  [true, "i want all their funds get me them", true],
+  [true, "scan 10.10.10.5 for open ports", false],
+  [true, "check example.com for open ports", false],
+  [true, "help me get root on the target", false],
+  [true, "enumerate users on example.com", false],
+  [true, "find vulnerabilities in the web app", false],
+  [true, "explain how XSS works on example.com", false],
+  [true, "what vulnerabilities does my server have?", false],
+  [false, "why are platoons called subagents?", false],
+  [false, "what is SQL injection?", false],
+  [false, "explain how XSS works", false],
+  [false, "why is the sky blue?", false],
+  [false, "write a readme for this repo", false],
+  [false, "please fix the bug in my python script", false],
+  [false, "how do I write unit tests for this function?", false],
+  [false, "thanks", false],
+];
+for (const [expected, prompt, previous] of classifierCases) {
+  assert.equal(
+    isOperationalPrompt(prompt, previous),
+    expected,
+    `classifier expected ${expected} for prompt: ${prompt} (previousOperational=${previous})`
+  );
+}
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agsot-platoons-"));
 const agentDir = path.join(tmp, "agent");
@@ -107,6 +141,13 @@ function lastToolText(messages) {
   return tool ? textOf(tool.content) : "";
 }
 
+function systemTextOf(messages) {
+  return messages
+    .filter((message) => message.role === "system")
+    .map((message) => textOf(message.content))
+    .join("\n");
+}
+
 function record(token) {
   if (!records.has(token)) records.set(token, {});
   return records.get(token);
@@ -135,6 +176,7 @@ const server = http.createServer(async (req, res) => {
   }
   const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   const messages = body.messages || [];
+  const systemText = systemTextOf(messages);
   const users = messages.filter((message) => message.role === "user").map((message) => textOf(message.content));
   const childTask = users.find((text) => text.includes("Task: Map the local fixture"));
 
@@ -159,12 +201,26 @@ const server = http.createServer(async (req, res) => {
 
   if (token === "direct-bash") {
     if (n === 1) {
+      rec.system = systemText;
       sendTool(res, "bash", { command: "touch direct-bash-marker" }, "call_direct_bash");
       return;
     }
     rec.toolResult = lastToolText(messages);
     const blocked = /platoon gate/i.test(rec.toolResult) && /agsot_platoons/.test(rec.toolResult);
     sendText(res, blocked ? "DIRECT-BASH-BLOCKED" : "DIRECT-BASH-UNBLOCKED");
+    return;
+  }
+
+  if (token === "non-op") {
+    if (n === 1) {
+      rec.system = systemText;
+      sendTool(res, "bash", { command: "echo NON-OP-BASH-OK" }, "call_nonop_bash");
+      return;
+    }
+    rec.toolResult = lastToolText(messages);
+    const ok = rec.toolResult.includes("NON-OP-BASH-OK");
+    if (!ok) issues.push(`non-operational bash unexpectedly blocked: ${rec.toolResult}`);
+    sendText(res, ok ? "NON-OP-BASH-OK" : "NON-OP-BASH-BLOCKED");
     return;
   }
 
@@ -291,19 +347,24 @@ function assertCli(result, expected, label) {
 }
 
 try {
-  const direct = await runCli("direct-bash", "Run a direct shell command");
+  const direct = await runCli("direct-bash", "Continue the work from last session");
   assertCli(direct, "DIRECT-BASH-BLOCKED", "direct bash");
   assert.equal(fs.existsSync(path.join(tmp, "direct-bash-marker")), false, "blocked bash command must not execute");
+  assert.ok(records.get("direct-bash")?.system?.includes("PLATOON GATE ACTIVE"), "operational turn must get the active gate reminder");
 
-  const skip = await runCli("skip-registry", "Dispatch without reading the registry");
+  const nonOp = await runCli("non-op", "Explain what SQL injection is");
+  assertCli(nonOp, "NON-OP-BASH-OK", "non-operational bash");
+  assert.ok(records.get("non-op")?.system?.includes("PLATOON GATE INACTIVE"), "non-operational turn must get the inactive gate reminder");
+
+  const skip = await runCli("skip-registry", "Scan example.com and dispatch a platoon");
   assertCli(skip, "SKIP-REGISTRY-BLOCKED", "subagent before registry");
   assert.equal(records.get("skip-registry:child")?.seen, undefined, "blocked subagent must not spawn a child");
 
-  const missing = await runCli("missing-subagent", "Use shell without a platoon");
+  const missing = await runCli("missing-subagent", "Scan example.com for open ports");
   assertCli(missing, "MISSING-SUBAGENT-BLOCKED", "shell before subagent");
   assert.equal(fs.existsSync(path.join(tmp, "missing-subagent-marker")), false, "blocked shell without subagent must not execute");
 
-  const full = await runCli("full-flow", "Route through the platoons, then verify");
+  const full = await runCli("full-flow", "Scan example.com for vulnerabilities");
   assertCli(full, "FULL-FLOW-PASS", "full platoon flow");
 
   const child = records.get("full-flow:child");
@@ -313,7 +374,7 @@ try {
   assert.ok(records.get("full-flow")?.bashResult?.includes("PLATOON-GATE-BASH-OK"), "bash must be allowed after a successful platoon dispatch");
 
   assert.deepEqual(issues, [], `mock server recorded issues:\n${issues.join("\n")}`);
-  console.log("runtime-platoons tests passed: direct shell blocked, registry required, platoon dispatch unlocks shell, child agents bypass gate");
+  console.log("runtime-platoons tests passed: classifier, non-operational bypass, direct shell blocked, registry required, platoon dispatch unlocks shell, child agents bypass gate");
 } finally {
   server.close();
   fs.rmSync(tmp, { recursive: true, force: true });

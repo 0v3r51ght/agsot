@@ -3,9 +3,10 @@
  *
  * Gives the model an explicit, callable map of the six Assault Garden
  * platoons: their roles, owning agents, skills, MCP support, and hand-off
- * rules. The runtime platoon gate requires this registry to be read first on
- * every user turn, then blocks operational tools until an owning platoon is
- * dispatched with subagent. Platoons are not separate binaries.
+ * rules. On operational user turns the runtime platoon gate requires this
+ * registry to be read first, then blocks operational tools until an owning
+ * platoon is dispatched with the subagent runner. Platoons are not separate
+ * binaries; non-operational turns are ungated and platoons are optional.
  *
  * Made by 0v3r51ght.
  */
@@ -71,8 +72,9 @@ const PLATOONS = [
 
 const REGISTRY_TEXT = [
   "A.G.S.O.T PLATOON REGISTRY",
-  "Runtime-enforced workflow: this registry must be read first on every user turn, then dispatch an owning platoon with the subagent tool.",
-  "The subagent tool is blocked until this registry is read. bash, powershell, edit, write, codemode, agsot_blackops, and MCP tools are blocked until a platoon dispatch succeeds.",
+  "Runtime-enforced on operational user turns: read this registry first, then dispatch the owning platoon with the subagent tool (the isolated-session runner).",
+  "On an operational turn the subagent tool is blocked until this registry is read, and bash, powershell, edit, write, codemode, agsot_blackops, and MCP tools are blocked until a platoon dispatch succeeds.",
+  "Non-operational turns are ungated; use platoons only when genuinely needed. Platoons are the units; subagent is only the runner tool.",
   "Let the platoon perform the operational work and return evidence; do not bypass routing with direct shell.",
   "",
   ...PLATOONS.map((p) => [
@@ -92,7 +94,7 @@ export default function (pi: ExtensionAPI) {
     name: "agsot_platoons",
     label: "Platoon registry",
     description:
-      "MANDATORY first call at the start of every user turn. List AGSOT's six platoons with their roles, owning agents, skills, and dispatch rules. The runtime blocks subagent until this registry is consulted and blocks operational tools until a platoon is dispatched.",
+      "First call on operational user turns; optional on non-operational turns. List AGSOT's six platoons with their roles, owning agents, skills, and dispatch rules. On operational turns the runtime blocks subagent until this registry is consulted and blocks operational tools until a platoon agent is dispatched.",
     parameters: Type.Object({}),
     async execute() {
       return {
