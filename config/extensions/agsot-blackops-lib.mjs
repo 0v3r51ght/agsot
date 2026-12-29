@@ -56,7 +56,7 @@ export function encodePayload(command, encoding = "raw", type = "bash") {
     return {
       encoding: "url",
       payload: encoded,
-      runner: `bash -c "$(printf '%b' '${encoded.replace(/%/g, "\\x")}')"`,
+      runner: `bash -c "$(printf '%b' '${encoded.replace(/%([0-9A-F]{2})/gi, (_, hex) => "\\0" + parseInt(hex, 16).toString(8).padStart(3, "0"))}')"`,
     };
   }
   if (enc === "base64" || enc === "base64url") {
