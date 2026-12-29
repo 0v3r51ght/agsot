@@ -279,7 +279,7 @@ cat <<BANNER
  ██║  ██║╚██████╔╝███████║╚██████╔╝   ██║
  ╚═╝  ╚═╝ ╚═════╝ ╚══════╝ ╚═════╝    ╚═╝
 
-  A.G.S.O.T  $(cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo 1.3.0)
+  A.G.S.O.T  $(cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo 1.3.1)
   Assault Garden Special Operations Toolkit
   Made by 0v3r51ght
 

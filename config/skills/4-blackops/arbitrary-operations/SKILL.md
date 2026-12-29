@@ -16,8 +16,10 @@ within the authorized scope.
 
 - Shell types: `bash`, `sh`, `nc`, `ncat`, `socat`, `python3`, `perl`, `php`,
   `ruby`, `powershell`, `node`.
-- Encodings: `raw`, `base64`, `base64url`, `url`. PowerShell base64 emits a
-  UTF-16LE `-EncodedCommand` runner.
+- Encodings: `raw`, `base64`, `base64url`, `url`. PowerShell supports `raw`
+  and UTF-16LE base64 `-EncodedCommand`; base64url/url are rejected rather
+  than emitting a broken PowerShell runner. `sh` uses an nc+FIFO payload,
+  not bash-only `/dev/tcp`.
 - Returns the payload, listener (`nc -lvnp <port>`), runner, and a note.
 - Start a listener before triggering the payload. Test in a lab first.
 

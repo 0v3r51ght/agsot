@@ -12,7 +12,7 @@ bad() { printf "  \033[31mFAIL\033[0m %s\n" "$*"; fail=$((fail+1)); }
 check() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else bad "$1"; fi; }
 
 echo "AGSOT SMOKE TESTS"
-check "VERSION is 1.3.0" "[ \"\$(cat '$ROOT/VERSION')\" = 1.3.0 ]"
+check "VERSION is 1.3.1" "[ \"\$(cat '$ROOT/VERSION')\" = 1.3.1 ]"
 check "package version matches VERSION" "python3 -c 'import json,sys;assert json.load(open(sys.argv[1]))[\"version\"]==open(sys.argv[2]).read().strip()' '$ROOT/package.json' '$ROOT/VERSION'"
 check "installer syntax" "bash -n '$ROOT/install.sh'"
 for f in "$ROOT"/bin/agsot*; do

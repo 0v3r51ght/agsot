@@ -13,6 +13,7 @@ node --check scripts/repair-sessions.mjs
 node --check tests/runtime-models.test.mjs
 node --check tests/runtime-auth.test.mjs
 bash tests/smoke.sh
+node tests/blackops.test.mjs
 node tests/runtime-guard.test.mjs
 node tests/runtime-models.test.mjs
 node tests/runtime-auth.test.mjs
@@ -23,6 +24,12 @@ agsot --version
 agsot status
 agsot doctor
 ```
+
+`tests/blackops.test.mjs` is an offline regression check for the BlackOps
+helpers. It executes generated raw/base64/base64url/url runners with harmless
+quoted commands, checks POSIX shell syntax, exercises webshell and exfil
+variants, rejects invalid witness versions, and verifies compressed WIF keys
+against an independently generated checksum-valid fixture.
 
 `tests/runtime-guard.test.mjs` is an end-to-end check against the installed
 runtime. It starts a local mock OpenAI-compatible server and verifies:
@@ -64,7 +71,7 @@ It prints `SKIP` when no installed runtime is found.
 
 | Area | Test | Expected |
 |---|---|---|
-| Startup | launch `agsot` in a 120x44 terminal | banner, 6 extensions, 35 skills, configured default model |
+| Startup | launch `agsot` in a 120x44 terminal | banner, 7 extensions, 36 skills, configured default model |
 | `/new` | run `/new` | new session message, context reset |
 | `/clear` | run `/clear` | visible transcript clears, session remains |
 | `/resume` | run `/resume` | previous sessions listed, selection resumes |

@@ -2,6 +2,29 @@
 
 All notable changes to A.G.S.O.T are documented here.
 
+## [1.3.1] - 2026-12-29
+
+### Fixed
+
+- Reverse-shell hosts are validated as hostnames/IP literals without shell
+  metacharacters, and the `sh` payload uses a netcat FIFO instead of the
+  non-POSIX `/dev/tcp` extension.
+- URL-encoded payloads preserve apostrophes, and base64url runners restore
+  required padding before decoding. PowerShell now rejects base64url and URL
+  encodings explicitly because `-EncodedCommand` requires standard base64.
+- Classic ASP webshells execute commands through `WScript.Shell` and return
+  stdout instead of evaluating the request as a VBScript expression.
+- Exfil chunk sizes must be integers from 1 to 4096.
+- Bech32 witness versions above 16 are rejected. Compressed WIF keys starting
+  with `K` or `L` are accepted only when the decoded compression flag and
+  checksum are valid.
+
+### Tests
+
+- Expanded `tests/blackops.test.mjs` to execute generated raw/base64/
+  base64url/url runners, exercise quoting and invalid inputs, verify classic
+  ASP output handling, and independently validate a compressed WIF fixture.
+
 ## [1.3.0] - 2026-12-29 — Arbitrary Input (Arbitrary Operations)
 
 ### Added

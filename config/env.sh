@@ -3,7 +3,7 @@ export AGSOT_HOME="${AGSOT_HOME:-$HOME/.agsot}"
 export AGSOT_AGENT_DIR="$AGSOT_HOME/agent"
 export AGSOT_CODING_AGENT_DIR="$AGSOT_AGENT_DIR"
 export AGSOT_CODING_AGENT_SESSION_DIR="$AGSOT_AGENT_DIR/sessions"
-export AGSOT_VERSION="$(cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo 1.3.0)"
+export AGSOT_VERSION="$(cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo 1.3.1)"
 export AGSOT_BIN="$AGSOT_HOME/bin/agsot"
 export AGSOT_SRC="$AGSOT_HOME/src"
 
