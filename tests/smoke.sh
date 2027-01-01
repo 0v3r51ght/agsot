@@ -12,7 +12,7 @@ bad() { printf "  \033[31mFAIL\033[0m %s\n" "$*"; fail=$((fail+1)); }
 check() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else bad "$1"; fi; }
 
 echo "AGSOT SMOKE TESTS"
-check "VERSION is 1.3.3" "[ \"\$(cat '$ROOT/VERSION')\" = 1.3.3 ]"
+check "VERSION is 1.3.4" "[ \"\$(cat '$ROOT/VERSION')\" = 1.3.4 ]"
 check "package version matches VERSION" "python3 -c 'import json,sys;assert json.load(open(sys.argv[1]))[\"version\"]==open(sys.argv[2]).read().strip()' '$ROOT/package.json' '$ROOT/VERSION'"
 check "installer syntax" "bash -n '$ROOT/install.sh'"
 for f in "$ROOT"/bin/agsot*; do
@@ -64,7 +64,12 @@ check "blackops extension registers tool" "grep -q 'agsot_blackops' '$ROOT/confi
 check "blackops helper installed on update" "grep -q 'agsot-blackops-lib.mjs' '$ROOT/install.sh'"
 check "blackops skill registered" "grep -q 'arbitrary-operations' '$ROOT/config/extensions/agsot-platoons.ts' && [ -f '$ROOT/config/skills/4-blackops/arbitrary-operations/SKILL.md' ]"
 check "README documents arbitrary operations" "grep -q 'agsot_blackops' '$ROOT/README.md' && grep -q 'arbitrary-operations' '$ROOT/README.md'"
-check "platoon gate extension enforces registry and dispatch" "grep -q 'tool_call' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'PLATOON GATE ACTIVE' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'PLATOON GATE INACTIVE' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'isOperationalPrompt' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'platoonsConsulted' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'platoonDispatched' '$ROOT/config/extensions/agsot-platoon-guard.ts'"
+check "platoon gate extension enforces registry and dispatch" "grep -q 'tool_call' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'PLATOON GATE ACTIVE' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'PLATOON GATE INACTIVE' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'isOperationalPrompt' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'platoonsConsulted' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'platoonDispatched' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'Still missing' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'platoonDispatched.add' '$ROOT/config/extensions/agsot-platoon-guard.ts'"
+check "all six platoons required in prompts and docs" "grep -q 'ALL SIX platoons' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'all six platoons' '$ROOT/config/extensions/agsot-platoons.ts' && grep -q 'all six platoons' '$ROOT/README.md' && grep -q 'all six' '$ROOT/docs/ARCHITECTURE.md'"
+check "platoon agents inherit full tools (no tools allowlist)" "! grep -q '^tools:' '$ROOT'/config/agents/*.md"
+check "platoon children get capability guidance" "grep -q 'PLATOON_CAPABILITY_GUIDANCE' '$ROOT/config/extensions/agsot-subagent/index.ts' && grep -q 'Platoon capabilities (use them)' '$ROOT/config/extensions/agsot-subagent/index.ts' && grep -q 'SKILL.md' '$ROOT/config/extensions/agsot-subagent/index.ts'"
+check "collapsed platoon output shows full final report" "grep -q 'complete final output' '$ROOT/config/extensions/agsot-subagent/index.ts' && ! grep -q 'renderDisplayItems' '$ROOT/config/extensions/agsot-subagent/index.ts'"
+check "AGENTS.md documents capabilities and all six platoons" "grep -q '## Capabilities' '$ROOT/config/AGENTS.md' && grep -q 'SKILL.md' '$ROOT/config/AGENTS.md' && grep -q 'all six platoons' '$ROOT/config/AGENTS.md'"
 check "subagent marks child platoon processes internal" "grep -q 'AGSOT_PLATOON_INTERNAL' '$ROOT/config/extensions/agsot-subagent/index.ts'"
 check "AGENTS.md scopes platoon routing to operational turns" "grep -q 'operational' '$ROOT/config/AGENTS.md' && grep -q 'user turns' '$ROOT/config/AGENTS.md' && grep -q 'should not be used when they are not needed' '$ROOT/config/AGENTS.md' && ! grep -q 'either do it yourself' '$ROOT/config/AGENTS.md'"
 check "subagent label clarifies platoon runner" "grep -q 'label: \"Platoon dispatch\"' '$ROOT/config/extensions/agsot-subagent/index.ts' && grep -q 'Platoons are the units' '$ROOT/config/extensions/agsot-platoons.ts'"

@@ -8,7 +8,7 @@
 
 Made by **0v3r51ght**
 
-[![Version](https://img.shields.io/badge/version-1.3.3-4ade80?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.4-4ade80?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-CC%20BY%204.0-60a5fa?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-111827?style=flat-square)](#requirements)
 
@@ -57,7 +57,7 @@ A.G.S.O.T is not a demonstration, a mock-up, or a report generator. It is a work
 - **See every model**: connected providers are queried live through `/v1/models`, and every chat model from every configured provider is listed in `/model` and `agsot --list-models` with a clear `FREE` or `PAID` label. Type `free` or `paid` in `/model` to filter.
 - **Survive malformed tool calls**: if a provider streams a tool call with a missing id or name, A.G.S.O.T normalizes it into a clean tool error instead of poisoning the session. Existing broken sessions are repaired on update and can be fixed manually with `agsot repair`.
 
-Platoons are how A.G.S.O.T organizes agents, skills, tools, and MCP servers. The model is the commander: when the user prompts an operation, it calls the `agsot_platoons` registry and dispatches the owning platoon in an isolated session before operational tools unlock. Ordinary questions and non-security work do not require a platoon.
+Platoons are how A.G.S.O.T organizes agents, skills, tools, and MCP servers. The model is the commander: when the user prompts an operation, it calls the `agsot_platoons` registry and dispatches all six platoons in parallel via the `subagent` runner; every child inherits the full tool, skill, MCP, and plugin set. Operational tools unlock only after all six succeed. Ordinary questions and non-security work do not require a platoon.
 
 ## Screenshots
 
@@ -219,7 +219,9 @@ A.G.S.O.T exposes exactly twelve in-session commands. Unknown slash commands are
 
 ## The six platoons
 
-On an **operational turn** — when the user prompts an operation such as recon, pentest, OSINT, exploitation, security assessment, incident response, or crypto/Web3 targeting — the runtime gate makes platoon routing mandatory: the model must call **`agsot_platoons`** first, then dispatch the owning platoon with the `subagent` runner. On that turn, `subagent` stays blocked until the registry is read, and `bash`, `powershell`, `edit`, `write`, `codemode`, BlackOps, and MCP tools stay blocked until a platoon dispatch succeeds. On ordinary conversation, explanations, and non-security coding, the gate is inactive and platoons are optional.
+On an **operational turn** — when the user prompts an operation such as recon, pentest, OSINT, exploitation, security assessment, incident response, or crypto/Web3 targeting — the runtime gate makes platoon routing mandatory: the model must call **`agsot_platoons`** first, then dispatch **all six platoons** with the `subagent` runner (parallel mode is fastest). On that turn, `subagent` stays blocked until the registry is read, and `bash`, `powershell`, `edit`, `write`, `codemode`, BlackOps, and MCP tools stay blocked until all six platoons have succeeded. On ordinary conversation, explanations, and non-security coding, the gate is inactive and platoons are optional.
+
+Platoon children inherit the full harness: skills (read the relevant `SKILL.md`), extension tools (`agsot_blackops`, `agsot_crypto`, `agsot_evidence`), `tool_search`, `codemode`, and all configured MCP servers. Every platoon appends its complete final report to the result view — collapsed output shows full final text, with task/tool details behind `Ctrl+O`.
 
 The six platoons are the routing units; `subagent` is only the isolated-session runner that executes a platoon's agent (labelled **Platoon dispatch** in the UI). Platoons are not separate binaries and are not themselves called subagents.
 
@@ -242,14 +244,14 @@ Independent tasks run in parallel. Dependent tasks chain with the `{previous}` p
 
 ## Tools and skills
 
-A.G.S.O.T ships **36 skills** across the six platoons. Skills load on demand, so they do not consume context until the model needs them.
+A.G.S.O.T ships **36 skills** across the six platoons. Skills load on demand, so they do not consume context until the model needs them. Platoon children inherit the full configured tool, skill, MCP, and plugin set and are explicitly instructed to read relevant skills and use the specialist tools.
 
 Built-in A.G.S.O.T tools:
 
 | Tool | Purpose |
 |---|---|
 | `agsot_platoons` | Authoritative platoon registry: roles, agents, skills, and dispatch rules. Required first call on operational turns; optional otherwise. |
-| `subagent` | Isolated-session runner for platoon agents: one agent, parallel agents, or a sequential chain. Blocked until the registry is read on operational turns. |
+| `subagent` | Isolated-session runner for platoon agents: one agent, parallel agents, or a sequential chain. Blocked until the registry is read on operational turns; operational tools unlock after all six platoons succeed. |
 | `agsot_evidence` | Create and manage an engagement evidence directory, findings, timeline, hosts, and hashes. |
 | `agsot_crypto` | Hashing, encoding, key material inspection, and crypto-analysis helpers. |
 | `agsot_blackops` | Arbitrary offensive operations: reverse shells, webshells, exfil encoding/chunking, wallet/key scanning, and credential loot extraction. |

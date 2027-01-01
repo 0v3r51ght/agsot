@@ -41,6 +41,13 @@ const classifierCases = [
   [true, "find vulnerabilities in the web app", false],
   [true, "explain how XSS works on example.com", false],
   [true, "what vulnerabilities does my server have?", false],
+  [true, "your target is cyberxcalls.com i dont want to pay for a SIP trunk but im creating a OTP bot / automated caling site that can als host call centres i want to use their system free of charge so my operation costs me nothing on my own website start this now and dont doddle of waste my tokens start now!", false],
+  [true, "make sure we cant be traced and make sure not to shutdown their services we wwant to go undetected", false],
+  [true, "try see what we can do on superotp.net and be aggressive", false],
+  [true, "their crypto infrastructure see if we can target it for funds", false],
+  [true, "so what exactly can we do", true],
+  [true, "whos their provifor fot sips ? and in simple terms what hve we found", true],
+  [true, "and try see if you can identify their providor and any other exposed secrets they have", false],
   [false, "why are platoons called subagents?", false],
   [false, "what is SQL injection?", false],
   [false, "explain how XSS works", false],
@@ -74,6 +81,12 @@ for (const entry of fs.readdirSync(path.join(repo, "config", "agents"))) {
 }
 
 const authPath = path.join(agentDir, "auth.json");
+fs.writeFileSync(
+  path.join(agentDir, "settings.json"),
+  JSON.stringify({
+    defaultTools: ["read", "bash", "edit", "write", "grep", "find", "ls", "+codemode", "+tool_search"],
+  }, null, 2)
+);
 fs.writeFileSync(
   path.join(agentDir, "models.json"),
   JSON.stringify({
@@ -178,11 +191,18 @@ const server = http.createServer(async (req, res) => {
   const messages = body.messages || [];
   const systemText = systemTextOf(messages);
   const users = messages.filter((message) => message.role === "user").map((message) => textOf(message.content));
-  const childTask = users.find((text) => text.includes("Task: Map the local fixture"));
+  const childMatch = users.map((text) => text.match(/Task: Map fixture as ([a-z-]+)/)).find(Boolean);
 
-  if (childTask) {
-    const child = record(`${token}:child`);
+  if (childMatch) {
+    const childAgent = childMatch[1];
+    const child = record(`${token}:child:${childAgent}`);
     child.seen = true;
+    if (!child.toolNames) {
+      child.toolNames = (body.tools || [])
+        .map((tool) => tool?.function?.name || tool?.name)
+        .filter(Boolean);
+      child.system = systemText;
+    }
     const toolText = lastToolText(messages);
     if (!toolText) {
       sendTool(res, "bash", { command: "echo CHILD-BASH-OK" }, "call_child_bash");
@@ -190,8 +210,13 @@ const server = http.createServer(async (req, res) => {
     }
     child.bashResult = toolText;
     const ok = toolText.includes("CHILD-BASH-OK");
-    if (!ok) issues.push(`subagent child bash was not executed: ${toolText}`);
-    sendText(res, ok ? "SCOUT-CHILD-REPORT CHILD-BASH-CONFIRMED" : "SCOUT-CHILD-REPORT CHILD-BASH-FAILED");
+    if (!ok) issues.push(`subagent child ${childAgent} bash was not executed: ${toolText}`);
+    sendText(
+      res,
+      ok
+        ? `REPORT-${childAgent} CHILD-BASH-CONFIRMED`
+        : `REPORT-${childAgent} CHILD-BASH-FAILED`
+    );
     return;
   }
 
@@ -245,7 +270,8 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     rec.toolResult = lastToolText(messages);
-    const blocked = /platoon gate/i.test(rec.toolResult) && /subagent/.test(rec.toolResult);
+    const blocked = /platoon gate/i.test(rec.toolResult) && /(?:all six platoons|still missing)/i.test(rec.toolResult);
+    if (!blocked) issues.push(`shell before platoon dispatch was not blocked with platoon-gate reason: ${rec.toolResult}`);
     sendText(res, blocked ? "MISSING-SUBAGENT-BLOCKED" : "MISSING-SUBAGENT-UNBLOCKED");
     return;
   }
@@ -256,17 +282,46 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (n === 2) {
-      sendTool(res, "subagent", { agent: "scout", task: "Map the local fixture" }, "call_scout");
+      sendTool(res, "subagent", { agent: "scout", task: "Map fixture as scout" }, "call_scout");
       return;
     }
     if (n === 3) {
       rec.subagentResult = lastToolText(messages);
-      sendTool(res, "bash", { command: "echo PLATOON-GATE-BASH-OK" }, "call_after_platoon");
+      sendTool(res, "bash", { command: "touch partial-marker" }, "call_before_all_platoons");
+      return;
+    }
+    if (n === 4) {
+      rec.partialResult = lastToolText(messages);
+      rec.partialBlocked =
+        /platoon gate/i.test(rec.partialResult) &&
+        /still missing/i.test(rec.partialResult) &&
+        /tactical-planner/.test(rec.partialResult) &&
+        /citadel/.test(rec.partialResult);
+      if (!rec.partialBlocked) issues.push(`bash was not blocked after only one platoon: ${rec.partialResult}`);
+      sendTool(res, "subagent", {
+        tasks: [
+          { agent: "tactical-planner", task: "Map fixture as tactical-planner" },
+          { agent: "specops", task: "Map fixture as specops" },
+          { agent: "blackops", task: "Map fixture as blackops" },
+          { agent: "oversight", task: "Map fixture as oversight" },
+          { agent: "citadel", task: "Map fixture as citadel" },
+        ],
+      }, "call_remaining_platoons");
+      return;
+    }
+    if (n === 5) {
+      rec.allPlatoonsResult = lastToolText(messages);
+      for (const agent of ["tactical-planner", "specops", "blackops", "oversight", "citadel"]) {
+        if (!rec.allPlatoonsResult.includes(`REPORT-${agent} CHILD-BASH-CONFIRMED`)) {
+          issues.push(`missing ${agent} report in parallel result: ${rec.allPlatoonsResult.slice(0, 500)}`);
+        }
+      }
+      sendTool(res, "bash", { command: "echo PLATOON-GATE-BASH-OK" }, "call_after_all_platoons");
       return;
     }
     rec.bashResult = lastToolText(messages);
     const ok = rec.bashResult.includes("PLATOON-GATE-BASH-OK");
-    if (!ok) issues.push(`authorized bash was not executed: ${rec.bashResult}`);
+    if (!ok) issues.push(`authorized bash was not executed after all six platoons: ${rec.bashResult}`);
     sendText(res, ok ? "FULL-FLOW-PASS" : "FULL-FLOW-FAILED");
     return;
   }
@@ -358,7 +413,11 @@ try {
 
   const skip = await runCli("skip-registry", "Scan example.com and dispatch a platoon");
   assertCli(skip, "SKIP-REGISTRY-BLOCKED", "subagent before registry");
-  assert.equal(records.get("skip-registry:child")?.seen, undefined, "blocked subagent must not spawn a child");
+  assert.equal(
+    Object.keys(records).some((key) => key.startsWith("skip-registry:child")),
+    false,
+    "blocked subagent must not spawn a child"
+  );
 
   const missing = await runCli("missing-subagent", "Scan example.com for open ports");
   assertCli(missing, "MISSING-SUBAGENT-BLOCKED", "shell before subagent");
@@ -367,14 +426,25 @@ try {
   const full = await runCli("full-flow", "Scan example.com for vulnerabilities");
   assertCli(full, "FULL-FLOW-PASS", "full platoon flow");
 
-  const child = records.get("full-flow:child");
-  assert.ok(child?.seen, "platoon subagent did not run");
-  assert.ok(child.bashResult?.includes("CHILD-BASH-OK"), "subagent child must bypass the main-session gate");
-  assert.ok(records.get("full-flow")?.subagentResult?.includes("CHILD-BASH-CONFIRMED"), "main session did not receive the platoon report");
-  assert.ok(records.get("full-flow")?.bashResult?.includes("PLATOON-GATE-BASH-OK"), "bash must be allowed after a successful platoon dispatch");
+  const fullRecords = records.get("full-flow") || {};
+  assert.ok(fullRecords.subagentResult?.includes("REPORT-scout CHILD-BASH-CONFIRMED"), "main session did not receive the scout platoon report");
+  assert.equal(fs.existsSync(path.join(tmp, "partial-marker")), false, "bash must stay blocked after only one platoon");
+  assert.ok(fullRecords.partialBlocked, "blocked shell message must list missing platoons");
+  for (const agent of ["tactical-planner", "scout", "specops", "blackops", "oversight", "citadel"]) {
+    const child = records.get(`full-flow:child:${agent}`);
+    assert.ok(child?.seen, `${agent} platoon did not run`);
+    assert.ok(child.bashResult?.includes("CHILD-BASH-OK"), `${agent} child must bypass the main-session gate`);
+  }
+  const scoutChild = records.get("full-flow:child:scout");
+  for (const tool of ["bash", "codemode", "tool_search", "agsot_platoons", "subagent"]) {
+    assert.ok(scoutChild.toolNames?.includes(tool), `scout child missing inherited tool ${tool}: ${scoutChild.toolNames?.join(", ")}`);
+  }
+  assert.ok(scoutChild.system?.includes("Platoon capabilities (use them)"), "scout child missing capability guidance");
+  assert.ok(fullRecords.allPlatoonsResult?.includes("REPORT-citadel CHILD-BASH-CONFIRMED"), "parallel dispatch did not return all remaining platoon reports");
+  assert.ok(fullRecords.bashResult?.includes("PLATOON-GATE-BASH-OK"), "bash must be allowed after all six platoons succeed");
 
   assert.deepEqual(issues, [], `mock server recorded issues:\n${issues.join("\n")}`);
-  console.log("runtime-platoons tests passed: classifier, non-operational bypass, direct shell blocked, registry required, platoon dispatch unlocks shell, child agents bypass gate");
+  console.log("runtime-platoons tests passed: classifier, non-operational bypass, direct shell blocked, registry required, all six platoons required, full outputs returned, child agents bypass gate with full tools");
 } finally {
   server.close();
   fs.rmSync(tmp, { recursive: true, force: true });

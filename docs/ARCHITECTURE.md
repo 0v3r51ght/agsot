@@ -42,12 +42,14 @@ On each user turn, `before_agent_start` classifies the prompt with
 `isOperationalPrompt`. On an operational turn it resets routing state, appends
 an active-gate reminder to the system prompt, blocks `subagent` in `tool_call`
 until `agsot_platoons` succeeds, and blocks `bash`, `powershell`, `edit`,
-`write`, `codemode`, BlackOps, and MCP tools until a platoon dispatch succeeds.
-On a non-operational turn (ordinary conversation, explanations, or
+`write`, `codemode`, BlackOps, and MCP tools until **all six** platoon agents
+have dispatched successfully. The blocked-tool reason names the missing
+platoons. On a non-operational turn (ordinary conversation, explanations, or
 non-security coding) it marks the gate inactive and blocks nothing, so platoons
 remain optional. Operation continuations such as "continue the work from last
-session" keep the gate active, and follow-up turns inherit the previous
-operational state unless the user clearly switches to a non-operational task.
+session" and concrete targets (domains, URLs, IPs) keep the gate active, and
+follow-up turns inherit the previous operational state unless the user clearly
+switches to a non-operational task.
 
 ## Subagent runner
 
@@ -58,10 +60,16 @@ The `subagent` tool spawns an isolated child session for a platoon agent. It sup
 - `chain`: sequential tasks with `{previous}` interpolation.
 
 Child sessions inherit the active model and thinking level unless the agent
-definition overrides them. Results return to the commander with usage and
-error details. The spawned child receives `AGSOT_PLATOON_INTERNAL=1`, which
-bypasses the commander gate so the platoon can use its own tools without
-re-routing inside the child session.
+definition overrides them. Platoon agent definitions no longer restrict tools
+with a `tools:` frontmatter allowlist: children inherit the full configured
+tool, skill, MCP, and plugin set. The runner appends capability guidance to
+each child system prompt (read relevant `SKILL.md` files, use extension tools,
+`tool_search`/`codemode`, MCP servers, and return a complete evidence-backed
+report). Results return to the commander with usage and error details; the
+collapsed UI view renders each platoon's complete final output rather than a
+three-line preview, with task and tool-call detail behind `Ctrl+O`. The spawned
+child receives `AGSOT_PLATOON_INTERNAL=1`, which bypasses the commander gate so
+the platoon can use its own tools without re-routing inside the child session.
 
 ## Evidence
 

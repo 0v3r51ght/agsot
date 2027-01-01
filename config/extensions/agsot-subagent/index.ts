@@ -37,9 +37,17 @@ import { type AgentConfig, type AgentScope, discoverAgents } from "./agents.ts";
 
 const MAX_PARALLEL_TASKS = 8;
 const MAX_CONCURRENCY = 4;
-const COLLAPSED_ITEM_COUNT = 10;
 const PER_TASK_OUTPUT_CAP = 50 * 1024;
 const TRUNCATION_NOTICE_RESERVE = 256;
+const PLATOON_CAPABILITY_GUIDANCE = [
+	"## Platoon capabilities (use them)",
+	"",
+	"- The system prompt's `<skills>` list is your playbook. Read the relevant `SKILL.md` file(s) with `read` before specialist work and follow their checklists.",
+	"- You have the full harness toolset: `read`, `grep`, `find`, `ls`, `bash`, `edit`, `write`, `codemode`, `tool_search`, extension tools (`agsot_blackops`, `agsot_crypto`, `agsot_evidence`), and configured MCP servers/plugins.",
+	"- Use `tool_search` to discover available plugin/MCP/extension tools, and `codemode` to call MCP-exposed tools (filesystem, sqlite, playwright, context7, fetch, time, duckduckgo-search, hexstrike) when they are not directly listed. `memory` and `sequential-thinking` MCP are direct tools when available.",
+	"- Prefer the specialized tool or skill over hand-rolled shell where it fits; capture evidence with `agsot_evidence`/`agsot_crypto` when useful.",
+	"- Finish the task end-to-end and return the complete, evidence-backed report — do not stop at a summary stub.",
+].join("\n");
 
 function formatTokens(count: number): string {
 	if (count < 1000) return count.toString();
@@ -419,7 +427,10 @@ async function runSingleAgent(
 
 	try {
 		if (agent.systemPrompt.trim()) {
-			const tmp = await writePromptToTempFile(agent.name, agent.systemPrompt);
+			const tmp = await writePromptToTempFile(
+				agent.name,
+				`${agent.systemPrompt.trim()}\n\n${PLATOON_CAPABILITY_GUIDANCE}`,
+			);
 			tmpPromptDir = tmp.dir;
 			tmpPromptPath = tmp.filePath;
 			args.push("--append-system-prompt", tmpPromptPath);
@@ -620,8 +631,8 @@ export default function (pi: ExtensionAPI) {
 		label: "Platoon dispatch",
 		description: [
 			"Isolated-session runner for AGSOT platoon agents (tactical-planner, scout, specops, blackops, oversight, citadel). The platoon is the unit; subagent is only the runner tool.",
-			"On operational turns call agsot_platoons first, then dispatch the owning platoon here; the runtime blocks this tool on those turns until the registry is consulted. On non-operational turns platoons are optional.",
-			"Delegate tasks to specialized agents with isolated context.",
+			"On operational turns call agsot_platoons first, then dispatch ALL SIX platoons here (parallel mode is fastest); the runtime blocks this tool until the registry is consulted and blocks operational tools until all six platoon dispatches succeed. On non-operational turns platoons are optional.",
+			"Each child inherits the full tool, skill, MCP, and plugin set; give it its slice of the operation and require a complete evidence-backed report.",
 			"Modes: single (agent + task), parallel (tasks array), chain (sequential with {previous} placeholder).",
 			`Default agent scope is "user" (from ${path.join(getAgentDir(), "agents")}).`,
 			`To enable project-local agents in ${CONFIG_DIR_NAME}/agents, set agentScope: "both" (or "project").`,
@@ -951,22 +962,6 @@ export default function (pi: ExtensionAPI) {
 
 			const mdTheme = getMarkdownTheme();
 
-			const renderDisplayItems = (items: DisplayItem[], limit?: number) => {
-				const toShow = limit ? items.slice(-limit) : items;
-				const skipped = limit && items.length > limit ? items.length - limit : 0;
-				let text = "";
-				if (skipped > 0) text += theme.fg("muted", `... ${skipped} earlier items\n`);
-				for (const item of toShow) {
-					if (item.type === "text") {
-						const preview = expanded ? item.text : item.text.split("\n").slice(0, 3).join("\n");
-						text += `${theme.fg("toolOutput", preview)}\n`;
-					} else {
-						text += `${theme.fg("muted", "→ ") + formatToolCall(item.name, item.args, theme.fg.bind(theme))}\n`;
-					}
-				}
-				return text.trimEnd();
-			};
-
 			const resultIcon = (child: SingleResult): string => {
 				if (child.status === "pending" || child.status === "running") {
 					return theme.fg("warning", "⏳");
@@ -1025,18 +1020,35 @@ export default function (pi: ExtensionAPI) {
 					return container;
 				}
 
-				let text = `${icon} ${theme.fg("toolTitle", theme.bold(r.agent))}${theme.fg("muted", ` (${r.agentSource})`)}`;
-				if (isRunning) text += ` ${theme.fg("warning", `[${r.status}]`)}`;
-				else if (isError) text += ` ${theme.fg("error", `[${r.stopReason ?? r.status}]`)}`;
-				if (isError && r.errorMessage) text += `\n${theme.fg("error", `Error: ${r.errorMessage}`)}`;
-				else if (displayItems.length === 0) text += `\n${theme.fg("muted", "(no output)")}`;
-				else {
-					text += `\n${renderDisplayItems(displayItems, COLLAPSED_ITEM_COUNT)}`;
-					if (displayItems.length > COLLAPSED_ITEM_COUNT) text += `\n${theme.fg("muted", "(Ctrl+O to expand)")}`;
+				// Collapsed view still shows the complete final output; tool calls stay behind Ctrl+O.
+				const container = new Container();
+				let header = `${icon} ${theme.fg("toolTitle", theme.bold(r.agent))}${theme.fg("muted", ` (${r.agentSource})`)}`;
+				if (isRunning) header += ` ${theme.fg("warning", `[${r.status}]`)}`;
+				else if (isError) header += ` ${theme.fg("error", `[${r.stopReason ?? r.status}]`)}`;
+				container.addChild(new Text(header, 0, 0));
+				const output = getResultOutput(r);
+				container.addChild(new Spacer(1));
+				if (output === "(no output)" && isRunning) {
+					container.addChild(new Text(theme.fg("muted", `(${r.status}...)`), 0, 0));
+				} else {
+					container.addChild(new Markdown(output.trim(), 0, 0, mdTheme));
+				}
+				const toolCallCount = displayItems.filter((item) => item.type === "toolCall").length;
+				if (toolCallCount > 0) {
+					container.addChild(
+						new Text(
+							theme.fg("muted", `→ ${toolCallCount} tool call${toolCallCount === 1 ? "" : "s"} (Ctrl+O for details)`),
+							0,
+							0,
+						),
+					);
 				}
 				const usageStr = formatUsageStats(r.usage, r.model);
-				if (usageStr) text += `\n${theme.fg("dim", usageStr)}`;
-				return new Text(text, 0, 0);
+				if (usageStr) {
+					container.addChild(new Spacer(1));
+					container.addChild(new Text(theme.fg("dim", usageStr), 0, 0));
+				}
+				return container;
 			}
 
 			const aggregateUsage = (results: SingleResult[]): UsageStats => {
@@ -1134,28 +1146,42 @@ export default function (pi: ExtensionAPI) {
 					return container;
 				}
 
-				// Collapsed view
-				let text =
-					icon +
-					" " +
-					theme.fg("toolTitle", theme.bold("chain ")) +
-					theme.fg("accent", `${successCount}/${details.results.length} steps`);
+				// Collapsed view: every step shows its complete final output.
+				const container = new Container();
+				container.addChild(
+					new Text(
+						icon +
+							" " +
+							theme.fg("toolTitle", theme.bold("chain ")) +
+							theme.fg("accent", `${successCount}/${details.results.length} steps`),
+						0,
+						0,
+					),
+				);
 				for (const r of details.results) {
 					const rIcon = resultIcon(r);
-					const displayItems = getDisplayItems(r.messages);
-					text += `\n\n${theme.fg("muted", `─── Step ${r.step}: `)}${theme.fg("accent", r.agent)} ${rIcon}`;
-					if (displayItems.length === 0) {
-						const failed = isFailedResult(r);
-						const summary = failed ? getFailureSummary(r) : "(no output)";
-						text += `\n${theme.fg(failed ? "error" : "muted", summary)}`;
+					container.addChild(new Spacer(1));
+					container.addChild(
+						new Text(
+							`${theme.fg("muted", `─── Step ${r.step}: `)}${theme.fg("accent", r.agent)} ${rIcon}`,
+							0,
+							0,
+						),
+					);
+					const output = getResultOutput(r);
+					if (output === "(no output)" && (r.status === "pending" || r.status === "running")) {
+						container.addChild(new Text(theme.fg("muted", `(${r.status}...)`), 0, 0));
 					} else {
-						text += `\n${renderDisplayItems(displayItems, 5)}`;
+						container.addChild(new Markdown(output.trim(), 0, 0, mdTheme));
 					}
 				}
 				const usageStr = formatUsageStats(aggregateUsage(details.results));
-				if (usageStr) text += `\n\n${theme.fg("dim", `Total: ${usageStr}`)}`;
-				text += `\n${theme.fg("muted", "(Ctrl+O to expand)")}`;
-				return new Text(text, 0, 0);
+				if (usageStr) {
+					container.addChild(new Spacer(1));
+					container.addChild(new Text(theme.fg("dim", `Total: ${usageStr}`), 0, 0));
+				}
+				container.addChild(new Text(theme.fg("muted", "(Ctrl+O for task and tool details)"), 0, 0));
+				return container;
 			}
 
 			if (details.mode === "parallel") {
@@ -1229,29 +1255,33 @@ export default function (pi: ExtensionAPI) {
 					return container;
 				}
 
-				// Collapsed view (or still running)
-				let text = `${icon} ${theme.fg("toolTitle", theme.bold("parallel "))}${theme.fg("accent", status)}`;
+				// Collapsed view (or still running): every task shows its complete final output.
+				const container = new Container();
+				container.addChild(
+					new Text(`${icon} ${theme.fg("toolTitle", theme.bold("parallel "))}${theme.fg("accent", status)}`, 0, 0),
+				);
 				for (const r of details.results) {
 					const rIcon = resultIcon(r);
-					const displayItems = getDisplayItems(r.messages);
-					text += `\n\n${theme.fg("muted", "─── ")}${theme.fg("accent", r.agent)} ${rIcon}`;
-					if (displayItems.length === 0) {
-						const failed = isFailedResult(r);
-						let summary = "(no output)";
-						if (r.status === "pending") summary = "(pending...)";
-						else if (r.status === "running") summary = "(running...)";
-						else if (failed) summary = getFailureSummary(r);
-						text += `\n${theme.fg(failed ? "error" : "muted", summary)}`;
+					container.addChild(new Spacer(1));
+					container.addChild(
+						new Text(`${theme.fg("muted", "─── ")}${theme.fg("accent", r.agent)} ${rIcon}`, 0, 0),
+					);
+					const output = getResultOutput(r);
+					if (output === "(no output)" && (r.status === "pending" || r.status === "running")) {
+						container.addChild(new Text(theme.fg("muted", `(${r.status}...)`), 0, 0));
 					} else {
-						text += `\n${renderDisplayItems(displayItems, 5)}`;
+						container.addChild(new Markdown(output.trim(), 0, 0, mdTheme));
 					}
 				}
 				if (!isRunning) {
 					const usageStr = formatUsageStats(aggregateUsage(details.results));
-					if (usageStr) text += `\n\n${theme.fg("dim", `Total: ${usageStr}`)}`;
+					if (usageStr) {
+						container.addChild(new Spacer(1));
+						container.addChild(new Text(theme.fg("dim", `Total: ${usageStr}`), 0, 0));
+					}
 				}
-				if (!expanded) text += `\n${theme.fg("muted", "(Ctrl+O to expand)")}`;
-				return new Text(text, 0, 0);
+				if (!expanded) container.addChild(new Text(theme.fg("muted", "(Ctrl+O for task and tool details)"), 0, 0));
+				return container;
 			}
 
 			const text = result.content[0];

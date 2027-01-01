@@ -34,7 +34,8 @@ against an independently generated checksum-valid fixture.
 
 `tests/runtime-platoons.test.mjs` is an end-to-end check against the installed
 runtime. It imports `isOperationalPrompt` and checks the prompt-classifier
-table, then starts a local mock OpenAI-compatible server and verifies:
+table (including real operational prompts and follow-ups), then starts a
+local mock OpenAI-compatible server and verifies:
 
 - ordinary questions, explanations, and coding prompts are classified
   non-operational; a non-operational `bash` call runs without reading the
@@ -44,10 +45,13 @@ table, then starts a local mock OpenAI-compatible server and verifies:
   it;
 - `subagent` is blocked until `agsot_platoons` has been called, with no child
   session spawned;
-- `bash` remains blocked after reading the registry until a platoon dispatch
-  succeeds;
-- dispatching the `scout` platoon unlocks main-session `bash`, while the child
-  scout executes its own `bash` through the internal-process bypass.
+- `bash` remains blocked after reading the registry and after only one platoon
+  dispatch, with the missing platoons listed in the blocked reason;
+- dispatching all six platoons (one single, then five in parallel) returns all
+  six complete reports and unlocks main-session `bash`;
+- every child platoon executes its own `bash` through the internal-process
+  bypass, inherits full tools (`codemode`, `tool_search`, extension tools)
+  despite no `tools:` whitelist, and receives the capability guidance prompt.
 
 It prints `SKIP` when no installed runtime is found.
 

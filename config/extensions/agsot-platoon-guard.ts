@@ -6,7 +6,7 @@
  *   2. subagent (the isolated-session runner) is blocked until the registry
  *      has been read.
  *   3. bash, powershell, edit, write, codemode, BlackOps, and MCP tools are
- *      blocked until a platoon agent has been dispatched successfully.
+ *      blocked until all six platoon agents have been dispatched successfully.
  *
  * Ordinary conversation, explanations, and non-security work are ungated so
  * platoons are optional when not needed. Child platoon processes inherit
@@ -41,13 +41,13 @@ const TARGET_RE =
   /(?:https?:\/\/|www\.)|\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b|\blocalhost(?::\d+)?\b|\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|co|ai|app|dev|xyz|info|biz|me|tv|gg|uk|us|de|fr|ru|ch|se|no|nl|eu|ca|au|jp|cn|in|br|it|es|pl|be|at|dk|fi|cz|tr|za|site|online|tech|store|shop|club|finance|exchange|bank|cloud|edu|gov|mil)\b|\b(?:targets?|hosts?|servers?|sites?|websites?|web\s*apps?|webapps?|domains?|subdomains?|ports?|services?|networks?|subnets?|endpoints?|apis?|machines?|boxes?|databases?|dbs?|credentials?|passwords?|hashes?|wallets?|exchanges?|protocols?|accounts?|clusters?|containers?|buckets?|active\s+directory|kerberos|ldap|smb|dns|certificates?|smart\s+contracts?|crypto|coins?|currenc(?:y|ies)|funds?|secrets?|api\s+keys?|private\s+keys?|ssh\s+keys?|repos?|repositories?)\b/i;
 
 const STRONG_OPERATION_RE =
-  /\b(?:hack\w*|attack\w*|exploit\w*|compromis\w*|breach\w*|infiltrat\w*|intru\w*|penetrat\w*|takeover|take\s+over|hijack\w*|get\s+(?:root|shell|access|admin|rce|user)|vulnerab\w*|vunerab\w*|vulns?|cve-\d{4}-\d+|zero[- ]day|0day|payloads?|reverse\s+shell|bind\s+shell|web\s*shells?|sql\s*injection|sqli|xss|cross[- ]site\s+scripting|ssrf|csrf|xxe|\brce\b|remote\s+code\s+execution|\blfi\b|\brfi\b|\bidor\b|\bssti\b|open\s+redirect|auth(?:entication)?\s+bypass|privilege\s+escalation|privesc|lateral\s+movement|command\s+and\s+control|\bc2\b|exfiltrat\w*|pass[- ]the[- ]hash|kerberoast\w*|golden\s+ticket|silver\s+ticket|\bntlm\b|domain\s+takeover|subdomain\s+takeover|cache\s+poisoning|request\s+smuggling|deseriali[sz]ation|buffer\s+overflow|heap\s+overflow|binary\s+exploitation|reverse\s+engineering|malware|ransomware|rootkit|keylogger|anti[- ]forensics|red\s+team|blue\s+team|purple\s+team|penetration\s+test\w*|pentest\w*|pen[- ]test\w*|security\s+(?:assessment|audit|test\w*|review)|attack\s+surface|threat\s+(?:model\w*|hunt\w*)|incident\s+response|\bdfir\b|forensic\w*|indicators?\s+of\s+compromise|\biocs?\b|\bosint\b|open[- ]source\s+intelligence|social\s+engineering|phishing|brute[- ]?force\w*|password\s+crack\w*|credential\s+stuffing|fuzz(?:ing|er)?|honeypot|bug\s+bounty|\bctf\b|capture\s+the\s+flag|crypto\s+heist|heist|steal\w*|stol(?:e|en)|drain\w*|rug\s+pull|reentrancy|flash\s*loan|credential\s+(?:access|dump\w*|harvest\w*)|recon(?:naissance)?)\b|\b(?:nmap|masscan|rustscan|sqlmap|hydra|medusa|ncrack|metasploit|msfconsole|searchsploit|nikto|gobuster|ffuf|feroxbuster|dirb|dirsearch|hashcat|mimikatz|impacket|bloodhound|cobalt\s+strike|wireshark|tcpdump|aircrack(?:-ng)?|wifite|bettercap|responder|crackmapexec|netexec|enum4linux|evil-winrm|subfinder|amass|assetfinder|httpx|naabu|nuclei|dnsx|shodan|censys|whois|whatweb|wafw00f|burp(?:\s+suite)?|owasp\s+zap|zaproxy)\b/i;
+  /\b(?:hack\w*|attack\w*|exploit\w*|compromis\w*|breach\w*|infiltrat\w*|intru\w*|penetrat\w*|takeover|take\s+over|hijack\w*|get\s+(?:root|shell|access|admin|rce|user)|vulnerab\w*|vunerab\w*|vulns?|cve-\d{4}-\d+|zero[- ]day|0day|payloads?|reverse\s+shell|bind\s+shell|web\s*shells?|sql\s*injection|sqli|xss|cross[- ]site\s+scripting|ssrf|csrf|xxe|\brce\b|remote\s+code\s+execution|\blfi\b|\brfi\b|\bidor\b|\bssti\b|open\s+redirect|auth(?:entication)?\s+bypass|privilege\s+escalation|privesc|lateral\s+movement|command\s+and\s+control|\bc2\b|exfiltrat\w*|pass[- ]the[- ]hash|kerberoast\w*|golden\s+ticket|silver\s+ticket|\bntlm\b|domain\s+takeover|subdomain\s+takeover|cache\s+poisoning|request\s+smuggling|deseriali[sz]ation|buffer\s+overflow|heap\s+overflow|binary\s+exploitation|reverse\s+engineering|malware|ransomware|rootkit|keylogger|anti[- ]forensics|red\s+team|blue\s+team|purple\s+team|penetration\s+test\w*|pentest\w*|pen[- ]test\w*|security\s+(?:assessment|audit|test\w*|review)|attack\s+surface|threat\s+(?:model\w*|hunt\w*)|incident\s+response|\bdfir\b|forensic\w*|indicators?\s+of\s+compromise|\biocs?\b|\bosint\b|open[- ]source\s+intelligence|social\s+engineering|phishing|brute[- ]?force\w*|password\s+crack\w*|credential\s+stuffing|fuzz(?:ing|er)?|honeypot|bug\s+bounty|\bctf\b|capture\s+the\s+flag|crypto\s+heist|heist|steal\w*|stol(?:e|en)|drain\w*|rug\s+pull|reentrancy|flash\s*loan|credential\s+(?:access|dump\w*|harvest\w*)|recon(?:naissance)?|traced?|untrace\w*|undetected|stealth\w*|covert\w*|evade\w*|evasive|shut\s*down|go\s+dark|anonymi[sz]\w*|aggressive|opsec|exposed\s+secrets?)\b|\b(?:nmap|masscan|rustscan|sqlmap|hydra|medusa|ncrack|metasploit|msfconsole|searchsploit|nikto|gobuster|ffuf|feroxbuster|dirb|dirsearch|hashcat|mimikatz|impacket|bloodhound|cobalt\s+strike|wireshark|tcpdump|aircrack(?:-ng)?|wifite|bettercap|responder|crackmapexec|netexec|enum4linux|evil-winrm|subfinder|amass|assetfinder|httpx|naabu|nuclei|dnsx|shodan|censys|whois|whatweb|wafw00f|burp(?:\s+suite)?|owasp\s+zap|zaproxy)\b/i;
 
 const SECURITY_ACTION_RE =
   /\b(?:scan\w*|recon(?:naissance)?|enumerat\w*|probe\w*|fingerprint\w*|discover\w*|hunt\w*|map\w*|dump\w*|extract\w*|steal\w*|stol(?:e|en)|drain\w*|harvest\w*|bypass\w*|escalat\w*|pivot\w*|persist\w*|poison\w*|phish\w*|intercept\w*|sniff\w*|spoof\w*|crack\w*|brute[- ]?force\w*|fuzz\w*|triage|harden\w*|defend\w*|contain\w*|recover\w*|remediat\w*|clean\s*up|get\s+access|gain\s+access|get\s+into|take\s+control)\b/i;
 
 const ACTION_RE =
-  /\b(?:scan\w*|recon(?:naissance)?|enumerat\w*|probe\w*|fingerprint\w*|discover\w*|identif\w*|find\w*|look\w*\s+for|search\w*\s+for|hunt\w*|investigat\w*|explor\w*|research\w*|analyz\w*|analys\w*|inspect\w*|assess\w*|audit\w*|review\w*|check\w*|test\w*|verif\w*|validat\w*|evaluat\w*|map\w*|dump\w*|extract\w*|steal\w*|stol(?:e|en)|drain\w*|harvest\w*|access\w*|get\s+access|gain\s+access|get\s+into|bypass\w*|escalat\w*|pivot\w*|persist\w*|monitor\w*|harden\w*|defend\w*|protect\w*|contain\w*|eradicate|remediat\w*|respond\w*|triage|recover\w*|clean\s*up|exploit\w*|attack\w*|hack\w*|compromis\w*|breach\w*|infiltrat\w*|intru\w*|take\s+over|takeover|hijack\w*|crack\w*|fuzz\w*|brute[- ]?force\w*)\b/i;
+  /\b(?:scan\w*|recon(?:naissance)?|enumerat\w*|probe\w*|fingerprint\w*|discover\w*|identif\w*|find\w*|look\w*\s+for|search\w*\s+for|hunt\w*|investigat\w*|explor\w*|research\w*|analyz\w*|analys\w*|inspect\w*|assess\w*|audit\w*|review\w*|check\w*|test\w*|verif\w*|validat\w*|evaluat\w*|map\w*|dump\w*|extract\w*|steal\w*|stol(?:e|en)|drain\w*|harvest\w*|access\w*|get\s+access|gain\s+access|get\s+into|target\w*|start\w*|try\w*|see\w*|get\w*|grab\w*|obtain\w*|bypass\w*|escalat\w*|pivot\w*|persist\w*|monitor\w*|harden\w*|defend\w*|protect\w*|contain\w*|eradicate|remediat\w*|respond\w*|triage|recover\w*|clean\s*up|exploit\w*|attack\w*|hack\w*|compromis\w*|breach\w*|infiltrat\w*|intru\w*|take\s+over|takeover|hijack\w*|crack\w*|fuzz\w*|brute[- ]?force\w*)\b/i;
 
 const DEV_TASK_RE =
   /\b(?:readme|markdown|unit\s+tests?|integration\s+tests?|test\s+suite|typescript|javascript|python|react|node\.?js|npm|pip|cargo|compile|refactor|stack\s+trace|exception|error|bug|commit|component|function|class|schema|json|response|css|html|frontend|backend)\b/i;
@@ -118,14 +118,11 @@ export function isOperationalPrompt(prompt: string, previousOperational = false)
 
   if (DEFINITIONAL_QUESTION_RE.test(text) && !CONCRETE_TARGET_RE.test(text)) return false;
 
-  if (
-    DEV_TASK_RE.test(text) &&
-    !STRONG_OPERATION_RE.test(text) &&
-    !CONCRETE_TARGET_RE.test(text) &&
-    !SECURITY_ACTION_RE.test(text)
-  ) {
+  if (DEV_TASK_RE.test(text) && !STRONG_OPERATION_RE.test(text)) {
     return false;
   }
+
+  if (CONCRETE_TARGET_RE.test(text)) return true;
 
   if (STRONG_OPERATION_RE.test(text)) return true;
   return ACTION_RE.test(text) && TARGET_RE.test(text);
@@ -134,7 +131,7 @@ export function isOperationalPrompt(prompt: string, previousOperational = false)
 const OPERATION_REMINDER = [
   "## Runtime platoon gate (enforced)",
   "",
-  "PLATOON GATE ACTIVE: This user turn prompts an operation. Call `agsot_platoons` first, then dispatch the owning platoon with the `subagent` tool (the isolated-session runner). The runtime blocks `subagent` until `agsot_platoons` is called, and blocks `bash`, `powershell`, `edit`, `write`, `codemode`, `agsot_blackops`, and MCP tools until a platoon agent succeeds. Delegate operational work to the platoon; do not bypass routing with direct shell. Platoons are the units; `subagent` is only the runner tool.",
+  "PLATOON GATE ACTIVE: This user turn prompts an operation. Call `agsot_platoons` first, then dispatch ALL SIX platoons with the `subagent` tool (the isolated-session runner): `tactical-planner`, `scout`, `specops`, `blackops`, `oversight`, and `citadel`. Use parallel or chain mode so every platoon works the operation; give each a concrete slice and require a full evidence-backed report. The runtime blocks `subagent` until `agsot_platoons` is called, and blocks `bash`, `powershell`, `edit`, `write`, `codemode`, `agsot_blackops`, and MCP tools until all six platoons have succeeded. Let the platoons use their skills, extension tools, MCP servers, and plugins; do not bypass routing with direct shell. Platoons are the units; `subagent` is only the runner tool.",
 ].join("\n");
 
 const NON_OPERATION_REMINDER = [
@@ -149,11 +146,11 @@ export default function agsotPlatoonGuard(pi: ExtensionAPI) {
   let gateActive = false;
   let previousOperational = false;
   let platoonsConsulted = false;
-  let platoonDispatched = false;
+  const platoonDispatched = new Set<string>();
 
   pi.on("before_agent_start", (event) => {
     platoonsConsulted = false;
-    platoonDispatched = false;
+    platoonDispatched.clear();
     gateActive = false;
     if (event.messageType !== "user") return;
 
@@ -175,7 +172,7 @@ export default function agsotPlatoonGuard(pi: ExtensionAPI) {
         return {
           block: true,
           reason:
-            "Blocked by AGSOT platoon gate: call agsot_platoons first to identify the owning platoon, then dispatch it with the subagent tool (the platoon runner).",
+            "Blocked by AGSOT platoon gate: call agsot_platoons first, then dispatch ALL SIX platoons (tactical-planner, scout, specops, blackops, oversight, citadel) with the subagent tool (the platoon runner).",
         };
       }
       return;
@@ -186,33 +183,42 @@ export default function agsotPlatoonGuard(pi: ExtensionAPI) {
     if (!platoonsConsulted) {
       return {
         block: true,
-        reason: `Blocked by AGSOT platoon gate: call agsot_platoons first, then dispatch the owning platoon with the subagent tool before using ${event.toolName}.`,
+        reason: `Blocked by AGSOT platoon gate: call agsot_platoons first, then dispatch all six platoons with the subagent tool before using ${event.toolName}.`,
       };
     }
 
-    if (!platoonDispatched) {
+    const missing = [...PLATOON_AGENTS].filter((agent) => !platoonDispatched.has(agent));
+    if (missing.length > 0) {
       return {
         block: true,
-        reason: `Blocked by AGSOT platoon gate: dispatch the owning platoon with the subagent tool (tactical-planner, scout, specops, blackops, oversight, or citadel) before using ${event.toolName}.`,
+        reason: `Blocked by AGSOT platoon gate: all six platoons must be dispatched successfully before using ${event.toolName}. Still missing: ${missing.join(", ")}.`,
       };
     }
   });
 
   pi.on("tool_result", (event) => {
-    if (event.isError) return;
-
     if (event.toolName === "agsot_platoons") {
-      platoonsConsulted = true;
+      if (!event.isError) platoonsConsulted = true;
       return;
     }
 
     if (event.toolName !== "subagent") return;
-    const details = event.details as { isError?: boolean } | undefined;
-    if (details?.isError) return;
+    const details = event.details as
+      | { isError?: boolean; results?: Array<{ agent?: string; status?: string }> }
+      | undefined;
+    if (Array.isArray(details?.results) && details.results.length > 0) {
+      for (const result of details.results) {
+        if (result.agent && result.status === "completed" && PLATOON_AGENTS.has(result.agent)) {
+          platoonDispatched.add(result.agent);
+        }
+      }
+      return;
+    }
+    if (event.isError || details?.isError) return;
 
     const agents = dispatchedAgents(event.input);
     if (agents.length > 0 && agents.every((agent) => PLATOON_AGENTS.has(agent))) {
-      platoonDispatched = true;
+      for (const agent of agents) platoonDispatched.add(agent);
     }
   });
 }

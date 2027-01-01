@@ -2,6 +2,43 @@
 
 All notable changes to A.G.S.O.T are documented here.
 
+## [1.3.4] - 2027-01-01 — Reliable Platoon Routing and Full Capability Use
+
+### Fixed
+
+- Operation detection no longer misses real prompts: concrete targets
+  (domains, URLs, IPs), stealth/targeting/funding language, typo variants,
+  and operational follow-ups now activate the gate.
+- Operational turns require **all six platoons** (`tactical-planner`, `scout`,
+  `specops`, `blackops`, `oversight`, `citadel`) to succeed before main-session
+  `bash`, `powershell`, `edit`, `write`, `codemode`, BlackOps, and MCP tools
+  unlock. Blocked-tool messages list the missing platoons.
+- Platoon child sessions inherit the full tool, skill, MCP, and plugin set:
+  removed the restrictive `tools:` frontmatter allowlists that hid
+  `codemode`, `tool_search`, extension tools, and MCP servers. The BlackOps
+  prompt's `agsot_blackops` tool is now actually available to BlackOps.
+- Collapsed platoon results now show every platoon's complete final report
+  instead of a three-line/last-five preview. Task and tool-call detail remains
+  behind `Ctrl+O`.
+- Each spawned platoon receives shared capability guidance telling it to read
+  relevant `SKILL.md` files, use extension tools and MCP/plugins via
+  `tool_search`/`codemode`, and return a full evidence-backed report.
+
+### Changed
+
+- `AGENTS.md`, the platoon registry, `subagent` description, README,
+  architecture, and testing docs describe all-six dispatch, full capability
+  inheritance, and full output visibility.
+
+### Tests
+
+- `runtime-platoons.test.mjs` now covers real operational prompts and
+  follow-ups, partial-dispatch blocking with missing-platoon reasons, full
+  six-platoon parallel flow with all reports returned, inherited child tools
+  and guidance, and child gate bypass.
+- Smoke suite updated with all-six, no-allowlist, capability guidance, and
+  full-output checks.
+
 ## [1.3.3] - 2026-12-29 — Operation-Scoped Platoon Gate
 
 ### Fixed
