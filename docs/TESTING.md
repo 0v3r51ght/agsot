@@ -51,7 +51,9 @@ local mock OpenAI-compatible server and verifies:
   six complete reports and unlocks main-session `bash`;
 - every child platoon executes its own `bash` through the internal-process
   bypass, inherits full tools (`codemode`, `tool_search`, extension tools)
-  despite no `tools:` whitelist, and receives the capability guidance prompt.
+  despite no `tools:` whitelist, and receives the capability guidance prompt;
+- model-assisted triage parsing, timeout fallback, and a mock YES/NO triage request;
+- MCP profile builder filtering, custom-server retention, and compaction threshold helpers.
 
 It prints `SKIP` when no installed runtime is found.
 
@@ -95,7 +97,7 @@ It prints `SKIP` when no installed runtime is found.
 
 | Area | Test | Expected |
 |---|---|---|
-| Startup | launch `agsot` in a 120x44 terminal | banner, 8 extensions, 36 skills, configured default model |
+| Startup | launch `agsot` in a 120x44 terminal | banner, 9 extensions, 36 skills, configured default model |
 | `/new` | run `/new` | new session message, context reset |
 | `/clear` | run `/clear` | visible transcript clears, session remains |
 | `/resume` | run `/resume` | previous sessions listed, selection resumes |

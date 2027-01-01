@@ -22,8 +22,74 @@
   },
   "compaction": {
     "enabled": true,
-    "reserveTokens": 20000,
-    "keepRecentTokens": 30000
+    "reserveTokens": 32768,
+    "keepRecentTokens": 30000,
+    "modelOverrides": {
+      "agnes/agnes-2.5-flash": {
+        "reserveTokens": 131072,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/glm-5.4-abliterated": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/glm-5.3-abliterated": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/glm-5.3-flash-abliterated": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/deepseek-v4.1-flash-abliterated": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/deepseek-v4.1-flash-abliterated-fast": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/deepseek-v4.1-flash-1214": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/deepseek-v4.1-flash-fast": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/kimi-k3.1-pro-abliterated": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/kimi-k3.1-pro": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/kimi-3.1-pro-fast": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/qwen4-35b-abliterated": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/qwen4-35b": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/minimax-m3.1-flash": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/ergo-1.0": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      },
+      "refuseless/gemma-4-26b-storyteller": {
+        "reserveTokens": 262144,
+        "keepRecentTokens": 30000
+      }
+    }
   },
   "warnings": {
     "anthropicExtraUsage": true

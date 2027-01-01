@@ -191,8 +191,9 @@ seed agents
 seed skills
 seed prompts
 seed themes
-# Updates replace AGSOT-managed AGENTS.md, agents, skills, and extensions, but
-# preserve user settings, credentials, models, MCP config, and sessions.
+# Updates replace AGSOT-managed AGENTS.md, agents, skills, extensions, and
+# compaction settings; user credentials, models, MCP config, other settings,
+# and sessions are preserved.
 if [ "$UPDATE" = 1 ]; then
   mkdir -p "$AGSOT_HOME/agent/extensions" "$AGSOT_HOME/agent/agents" "$AGSOT_HOME/agent/skills"
   cp -f "$AGSOT_HOME/src/config/AGENTS.md" "$AGSOT_HOME/agent/AGENTS.md" 2>/dev/null || true
@@ -204,6 +205,30 @@ if [ "$UPDATE" = 1 ]; then
   fi
   cp -f "$AGSOT_HOME/src/config/agents/"*.md "$AGSOT_HOME/agent/agents/" 2>/dev/null || true
   cp -R "$AGSOT_HOME/src/config/skills/." "$AGSOT_HOME/agent/skills/" 2>/dev/null || true
+  if [ -f "$AGSOT_HOME/src/config/settings.json" ] && [ -f "$AGSOT_HOME/agent/settings.json" ]; then
+    python3 -c '
+import json, os, sys, tempfile
+src, dst = sys.argv[1], sys.argv[2]
+with open(src) as f:
+    src_settings = json.load(f)
+with open(dst) as f:
+    dst_settings = json.load(f)
+if not isinstance(dst_settings, dict):
+    dst_settings = {}
+dst_settings["compaction"] = src_settings.get("compaction", {})
+mode = os.stat(dst).st_mode & 0o777
+fd, tmp = tempfile.mkstemp(prefix="agsot-settings-", dir=os.path.dirname(dst))
+try:
+    with os.fdopen(fd, "w") as f:
+        json.dump(dst_settings, f, indent=2)
+        f.write("\n")
+    os.chmod(tmp, mode)
+    os.replace(tmp, dst)
+finally:
+    if os.path.exists(tmp):
+        os.unlink(tmp)
+' "$AGSOT_HOME/src/config/settings.json" "$AGSOT_HOME/agent/settings.json" 2>/dev/null || true
+  fi
 fi
 # Extensions import host-provided packages; expose the runtime's node_modules.
 ln -sfn "$AGSOT_HOME/runtime/node_modules" "$AGSOT_HOME/agent/node_modules" 2>/dev/null || true
@@ -280,7 +305,7 @@ cat <<BANNER
  ██║  ██║╚██████╔╝███████║╚██████╔╝   ██║
  ╚═╝  ╚═╝ ╚═════╝ ╚══════╝ ╚═════╝    ╚═╝
 
-  A.G.S.O.T  $(cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo 1.3.4)
+  A.G.S.O.T  $(cat "$AGSOT_HOME/src/VERSION" 2>/dev/null || echo 1.3.5)
   Assault Garden Special Operations Toolkit
   Made by 0v3r51ght
 

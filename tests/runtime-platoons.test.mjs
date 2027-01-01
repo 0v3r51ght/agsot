@@ -18,13 +18,20 @@ if (!fs.existsSync(cli)) {
 }
 
 const extensionsDir = path.join(repo, "config", "extensions");
-for (const file of ["agsot-platoons.ts", "agsot-platoon-guard.ts"]) {
+for (const file of ["agsot-platoons.ts", "agsot-platoon-guard.ts", "agsot-compaction.ts"]) {
   assert.ok(fs.existsSync(path.join(extensionsDir, file)), `missing extension: config/extensions/${file}`);
 }
 const subagentDir = path.join(extensionsDir, "agsot-subagent");
 assert.ok(fs.existsSync(path.join(subagentDir, "index.ts")), "missing subagent extension");
 
-const { isOperationalPrompt } = await import(pathToFileURL(path.join(extensionsDir, "agsot-platoon-guard.ts")).href);
+const guardModule = await import(pathToFileURL(path.join(extensionsDir, "agsot-platoon-guard.ts")).href);
+const { isOperationalPrompt, parseTriageAnswer, shouldUseModelTriage, classifyOperationalWithModel } = guardModule;
+const { COMPACT_THRESHOLD_PERCENT, shouldAutoCompact } = await import(
+  pathToFileURL(path.join(extensionsDir, "agsot-compaction.ts")).href
+);
+const { PLATOON_MCP_PROFILES, buildChildMcpConfig, mcpProfileForAgent } = await import(
+  pathToFileURL(path.join(subagentDir, "mcp-profiles.ts")).href
+);
 const classifierCases = [
   [true, "try hack azte.co and get admin", false],
   [true, "explore the coins and diffrenet currency on defillama.com and see what coins have vunerabilities", false],
@@ -65,11 +72,66 @@ for (const [expected, prompt, previous] of classifierCases) {
   );
 }
 
+assert.equal(parseTriageAnswer("YES"), true);
+assert.equal(parseTriageAnswer("no"), false);
+assert.equal(parseTriageAnswer('{"operational": true}'), true);
+assert.equal(parseTriageAnswer('{"operational": false}'), false);
+assert.equal(parseTriageAnswer("The answer is yes."), true);
+assert.equal(parseTriageAnswer("unsure"), undefined);
+assert.equal(shouldUseModelTriage("rules"), false);
+assert.equal(shouldUseModelTriage("off"), false);
+assert.equal(shouldUseModelTriage(undefined), true);
+const triageCtx = (answer) => ({
+  model: { provider: "mock", id: "mock-1" },
+  modelRegistry: {
+    complete: async () => ({ content: [{ type: "text", text: answer }], stopReason: "stop", usage: {} }),
+  },
+});
+assert.equal(await classifyOperationalWithModel("Scan example.com", false, triageCtx("YES"), 100), true);
+assert.equal(await classifyOperationalWithModel("Explain SQL injection", false, triageCtx("NO"), 100), false);
+assert.equal(await classifyOperationalWithModel("Scan example.com", false, undefined, 100), undefined);
+const failingCtx = {
+  model: { provider: "mock", id: "mock-1" },
+  modelRegistry: { complete: async () => { throw new Error("offline"); } },
+};
+assert.equal(await classifyOperationalWithModel("Scan example.com", false, failingCtx, 100), undefined);
+const hangingCtx = {
+  model: { provider: "mock", id: "mock-1" },
+  modelRegistry: {
+    complete: (_model, _context, options) =>
+      new Promise((_resolve, reject) => {
+        options.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+      }),
+  },
+};
+assert.equal(await classifyOperationalWithModel("Scan example.com", false, hangingCtx, 20), undefined);
+assert.equal(COMPACT_THRESHOLD_PERCENT, 85);
+assert.equal(shouldAutoCompact({ tokens: 55000, contextWindow: 64000, percent: null }), true);
+assert.equal(shouldAutoCompact({ tokens: 50000, contextWindow: 64000, percent: null }), false);
+assert.equal(shouldAutoCompact({ tokens: null, contextWindow: 64000, percent: 90 }), true);
+assert.equal(shouldAutoCompact({ tokens: 100, contextWindow: 0, percent: null }), false);
+assert.equal(shouldAutoCompact(undefined), false);
+assert.deepEqual([...PLATOON_MCP_PROFILES.blackops].sort(), ["filesystem", "hexstrike", "sqlite"]);
+assert.deepEqual([...mcpProfileForAgent("scout")].sort(), ["duckduckgo-search", "fetch", "time"]);
+const baseMcp = {
+  mcpServers: Object.fromEntries(
+    ["memory", "sequential-thinking", "filesystem", "sqlite", "playwright", "context7", "fetch", "time", "duckduckgo-search", "hexstrike", "custom-plugin"]
+      .map((name) => [name, { command: "echo" }])
+  ),
+  autoEnableCodemode: true,
+};
+const scoutMcp = buildChildMcpConfig(baseMcp, "scout");
+assert.deepEqual(Object.keys(scoutMcp.mcpServers).sort(), ["custom-plugin", "duckduckgo-search", "fetch", "time"]);
+assert.equal(scoutMcp.autoEnableCodemode, true);
+assert.equal(Object.keys(buildChildMcpConfig(baseMcp, "oversight").mcpServers).includes("playwright"), false);
+assert.equal(Object.keys(buildChildMcpConfig(baseMcp, "unknown-agent").mcpServers).length, 11);
+assert.equal(buildChildMcpConfig(null, "scout"), undefined);
+
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agsot-platoons-"));
 const agentDir = path.join(tmp, "agent");
 fs.mkdirSync(path.join(agentDir, "extensions"), { recursive: true });
 fs.mkdirSync(path.join(agentDir, "agents"), { recursive: true });
-for (const file of ["agsot-platoons.ts", "agsot-platoon-guard.ts"]) {
+for (const file of ["agsot-platoons.ts", "agsot-platoon-guard.ts", "agsot-compaction.ts"]) {
   fs.copyFileSync(path.join(extensionsDir, file), path.join(agentDir, "extensions", file));
 }
 fs.cpSync(subagentDir, path.join(agentDir, "extensions", "agsot-subagent"), { recursive: true });
@@ -112,6 +174,7 @@ let seq = 0;
 const requestCounts = new Map();
 const records = new Map();
 const issues = [];
+const triageRequests = [];
 
 function textOf(content) {
   if (typeof content === "string") return content;
@@ -193,6 +256,14 @@ const server = http.createServer(async (req, res) => {
   const users = messages.filter((message) => message.role === "user").map((message) => textOf(message.content));
   const childMatch = users.map((text) => text.match(/Task: Map fixture as ([a-z-]+)/)).find(Boolean);
 
+  const triagePrompt = users.find((text) => text.startsWith("Previous turn was operational:"));
+  if (triagePrompt) {
+    triageRequests.push({ token, prompt: triagePrompt, system: systemText });
+    const answer = /scan|cyberxcalls|target|continue|hack|vulnerab/i.test(triagePrompt) ? "YES" : "NO";
+    sendText(res, answer);
+    return;
+  }
+
   if (childMatch) {
     const childAgent = childMatch[1];
     const child = record(`${token}:child:${childAgent}`);
@@ -224,7 +295,7 @@ const server = http.createServer(async (req, res) => {
   requestCounts.set(token, n);
   const rec = record(token);
 
-  if (token === "direct-bash") {
+  if (token === "direct-bash" || token === "model-triage") {
     if (n === 1) {
       rec.system = systemText;
       sendTool(res, "bash", { command: "touch direct-bash-marker" }, "call_direct_bash");
@@ -343,6 +414,7 @@ const env = {
   PI_CODING_AGENT_DIR: agentDir,
   AGSOT_CODING_AGENT_DIR: agentDir,
   PI_SKIP_VERSION_CHECK: "1",
+  AGSOT_PLATOON_TRIAGE: "rules",
 };
 delete env.PI_OFFLINE;
 delete env.AGSOT_PLATOON_INTERNAL;
@@ -350,7 +422,7 @@ for (const key of Object.keys(env)) {
   if (/(API_KEY|TOKEN|SECRET)$/i.test(key)) delete env[key];
 }
 
-function runCli(token, prompt) {
+function runCli(token, prompt, envOverrides = {}) {
   fs.writeFileSync(authPath, JSON.stringify({ mock: { type: "api_key", key: token } }));
   fs.chmodSync(authPath, 0o600);
   const args = [
@@ -370,7 +442,7 @@ function runCli(token, prompt) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, args, {
       cwd: tmp,
-      env,
+      env: { ...env, ...envOverrides },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";
@@ -419,6 +491,14 @@ try {
     "blocked subagent must not spawn a child"
   );
 
+  const modelTriage = await runCli("model-triage", "Scan example.com for an exposed admin panel", { AGSOT_PLATOON_TRIAGE: "" });
+  assertCli(modelTriage, "DIRECT-BASH-BLOCKED", "model triage");
+  assert.ok(
+    triageRequests.some((request) => request.token === "model-triage" && request.prompt.includes("exposed admin panel")),
+    "model triage request was not sent"
+  );
+  assert.ok(records.get("model-triage")?.system?.includes("PLATOON GATE ACTIVE"), "model triage turn must activate the gate");
+
   const missing = await runCli("missing-subagent", "Scan example.com for open ports");
   assertCli(missing, "MISSING-SUBAGENT-BLOCKED", "shell before subagent");
   assert.equal(fs.existsSync(path.join(tmp, "missing-subagent-marker")), false, "blocked shell without subagent must not execute");
@@ -444,7 +524,7 @@ try {
   assert.ok(fullRecords.bashResult?.includes("PLATOON-GATE-BASH-OK"), "bash must be allowed after all six platoons succeed");
 
   assert.deepEqual(issues, [], `mock server recorded issues:\n${issues.join("\n")}`);
-  console.log("runtime-platoons tests passed: classifier, non-operational bypass, direct shell blocked, registry required, all six platoons required, full outputs returned, child agents bypass gate with full tools");
+  console.log("runtime-platoons tests passed: classifier, model triage, compaction/MCP helpers, non-operational bypass, direct shell blocked, registry required, all six platoons required, full outputs returned, child agents bypass gate with full tools");
 } finally {
   server.close();
   fs.rmSync(tmp, { recursive: true, force: true });

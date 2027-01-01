@@ -8,7 +8,7 @@
 
 Made by **0v3r51ght**
 
-[![Version](https://img.shields.io/badge/version-1.3.4-4ade80?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.5-4ade80?style=flat-square)](CHANGELOG.md)
 [![License](https://img.shields.io/badge/license-CC%20BY%204.0-60a5fa?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS-111827?style=flat-square)](#requirements)
 
@@ -50,14 +50,15 @@ A.G.S.O.T is not a demonstration, a mock-up, or a report generator. It is a work
 - **Go arbitrary**: the `agsot_blackops` tool generates reverse shells and webshells on demand, encodes exfil data into chunks, scans arbitrary text for valid BTC/ETH/Solana/WIF/xprv wallet material, and extracts credentials and secrets from loot.
 - **Audit every claim** against real command output, files, hashes, and timestamps.
 - **Protect the operator** with OPSEC review, secure communications, cleanup, and defensive monitoring.
-- **Keep the operation moving** with specialist platoon agents via the `subagent` runner, persistent memory, browser automation, documentation lookup, web search, and a structured evidence store.
+- **Keep the operation moving** with specialist platoon agents via the `subagent` runner, persistent memory, browser automation, documentation lookup, web search, a structured evidence store, role-scoped MCP profiles per platoon, and throttled live progress that always ends with full reports.
 - **Bring the arsenal**: HexStrike AI with 150+ tools, plus a pre-installed recon pack (`nmap`, `masscan`, `sqlmap`, `gobuster`, `dirb`) that works out of the box.
-- **Route operations, skip the ceremony**: the default profile has full tool access, shell execution, platoon agents, MCP servers, and no approval prompts between you and the work. A runtime gate enforces platoon routing on operational turns and stays out of the way on ordinary ones.
+- **Route operations, skip the ceremony**: the default profile has full tool access, shell execution, platoon agents, MCP servers, and no approval prompts between you and the work. A runtime gate enforces platoon routing on operational turns using model-assisted triage with deterministic fallback, and stays out of the way on ordinary ones.
+- **Keep long chats running**: auto-compaction uses tuned per-model thresholds (around 75% of the declared context window) plus an 85% `agent_end` safety net, and `agsot update` merges managed compaction settings without clobbering your other settings.
 - **Keep operations readable**: sessions name themselves from your first prompt, so `/resume` and `/remove` show real operation titles instead of UUID filenames.
 - **See every model**: connected providers are queried live through `/v1/models`, and every chat model from every configured provider is listed in `/model` and `agsot --list-models` with a clear `FREE` or `PAID` label. Type `free` or `paid` in `/model` to filter.
 - **Survive malformed tool calls**: if a provider streams a tool call with a missing id or name, A.G.S.O.T normalizes it into a clean tool error instead of poisoning the session. Existing broken sessions are repaired on update and can be fixed manually with `agsot repair`.
 
-Platoons are how A.G.S.O.T organizes agents, skills, tools, and MCP servers. The model is the commander: when the user prompts an operation, it calls the `agsot_platoons` registry and dispatches all six platoons in parallel via the `subagent` runner; every child inherits the full tool, skill, MCP, and plugin set. Operational tools unlock only after all six succeed. Ordinary questions and non-security work do not require a platoon.
+Platoons are how A.G.S.O.T organizes agents, skills, tools, and MCP servers. The model is the commander: when the user prompts an operation, it calls the `agsot_platoons` registry and dispatches all six platoons in parallel via the `subagent` runner; each child inherits the full core tools, skills, extension tools, and plugins plus a role-scoped MCP profile. Operational tools unlock only after all six succeed. Ordinary questions and non-security work do not require a platoon.
 
 ## Screenshots
 
@@ -219,9 +220,9 @@ A.G.S.O.T exposes exactly twelve in-session commands. Unknown slash commands are
 
 ## The six platoons
 
-On an **operational turn** — when the user prompts an operation such as recon, pentest, OSINT, exploitation, security assessment, incident response, or crypto/Web3 targeting — the runtime gate makes platoon routing mandatory: the model must call **`agsot_platoons`** first, then dispatch **all six platoons** with the `subagent` runner (parallel mode is fastest). On that turn, `subagent` stays blocked until the registry is read, and `bash`, `powershell`, `edit`, `write`, `codemode`, BlackOps, and MCP tools stay blocked until all six platoons have succeeded. On ordinary conversation, explanations, and non-security coding, the gate is inactive and platoons are optional.
+On an **operational turn** — when the user prompts an operation such as recon, pentest, OSINT, exploitation, security assessment, incident response, or crypto/Web3 targeting — the runtime gate makes platoon routing mandatory: the model must call **`agsot_platoons`** first, then dispatch **all six platoons** with the `subagent` runner (parallel mode with two concurrent children is recommended). Routing uses async model-assisted triage through `ctx.modelRegistry.complete` (4s timeout, deterministic keyword fallback); set `AGSOT_PLATOON_TRIAGE=rules` to force the rule-based classifier. On that turn, `subagent` stays blocked until the registry is read, and `bash`, `powershell`, `edit`, `write`, `codemode`, BlackOps, and MCP tools stay blocked until all six platoons have succeeded. On ordinary conversation, explanations, and non-security coding, the gate is inactive and platoons are optional.
 
-Platoon children inherit the full harness: skills (read the relevant `SKILL.md`), extension tools (`agsot_blackops`, `agsot_crypto`, `agsot_evidence`), `tool_search`, `codemode`, and all configured MCP servers. Every platoon appends its complete final report to the result view — collapsed output shows full final text, with task/tool details behind `Ctrl+O`.
+Platoon children inherit the full harness core: skills (read the relevant `SKILL.md`), extension tools (`agsot_blackops`, `agsot_crypto`, `agsot_evidence`), `tool_search`, and `codemode`, plus a role-scoped MCP profile so children do not each spawn all ten MCP servers. Live updates are throttled to 250ms: while a dispatch is running the TUI shows compact one-line-per-platoon progress (status and tool-call count), then renders each platoon's complete final report once finished — task and tool details stay behind `Ctrl+O`.
 
 The six platoons are the routing units; `subagent` is only the isolated-session runner that executes a platoon's agent (labelled **Platoon dispatch** in the UI). Platoons are not separate binaries and are not themselves called subagents.
 
@@ -244,7 +245,7 @@ Independent tasks run in parallel. Dependent tasks chain with the `{previous}` p
 
 ## Tools and skills
 
-A.G.S.O.T ships **36 skills** across the six platoons. Skills load on demand, so they do not consume context until the model needs them. Platoon children inherit the full configured tool, skill, MCP, and plugin set and are explicitly instructed to read relevant skills and use the specialist tools.
+A.G.S.O.T ships **36 skills** across the six platoons. Skills load on demand, so they do not consume context until the model needs them. Platoon children inherit the full configured core toolset, skills, extension tools, and plugins plus their role-scoped MCP profile, and are explicitly instructed to read relevant skills and use the specialist tools.
 
 Built-in A.G.S.O.T tools:
 
@@ -261,6 +262,19 @@ Standard tools: `read`, `bash`, `edit`, `write`, `grep`, `find`, `ls`, plus code
 ## MCP servers
 
 Ten servers are pre-configured and installed by the installer.
+
+The main session keeps all ten servers. Each platoon child runs in a temporary child agent directory (passed via `--agent-dir`, with the main agent directory symlinked except `mcp.json` and `sessions`) and receives a role-scoped MCP profile:
+
+| Platoon | MCP servers |
+|---|---|
+| `tactical-planner` | memory, sequential-thinking |
+| `scout` | fetch, duckduckgo-search, time |
+| `specops` | fetch, context7, playwright, time |
+| `blackops` | hexstrike, sqlite, filesystem |
+| `oversight` | filesystem, sqlite |
+| `citadel` | filesystem |
+
+Custom/unknown MCP servers are kept for every platoon. This profile scoping plus `MAX_CONCURRENCY=2` prevents six parallel children from spawning 30-40 MCP server processes and freezing the host.
 
 | Server | Exposure | What it gives A.G.S.O.T |
 |---|---|---|
@@ -451,12 +465,12 @@ To keep your sessions and evidence, back up `~/.agsot/agent` first.
 ├── bin/                    launcher and admin commands
 ├── config/
 │   ├── agents/             six platoon agents
-│   ├── extensions/         branding, commands, evidence, crypto, blackops, subagent, platoons, platoon gate
+│   ├── extensions/         branding, commands, evidence, crypto, blackops, compaction, subagent (+ MCP profiles), platoons, platoon gate
 │   ├── skills/             36 skills in six platoon folders
 │   ├── AGENTS.md           operating posture and orchestration loop
 │   ├── mcp.json            ten MCP servers
 │   ├── models.json         provider catalog and fallbacks
-│   ├── settings.json       defaults and UI settings
+│   ├── settings.json       defaults, UI settings, compaction thresholds
 │   └── theme.json          A.G.S.O.T theme
 ├── docs/                   install, commands, architecture, testing, screenshots
 ├── scripts/                runtime patcher and screenshot renderer

@@ -34,20 +34,93 @@ import {
 import { Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { type AgentConfig, type AgentScope, discoverAgents } from "./agents.ts";
+import { buildChildMcpConfig } from "./mcp-profiles.ts";
 
 const MAX_PARALLEL_TASKS = 8;
-const MAX_CONCURRENCY = 4;
+const MAX_CONCURRENCY = 2;
 const PER_TASK_OUTPUT_CAP = 50 * 1024;
 const TRUNCATION_NOTICE_RESERVE = 256;
+const UPDATE_THROTTLE_MS = 250;
 const PLATOON_CAPABILITY_GUIDANCE = [
 	"## Platoon capabilities (use them)",
 	"",
 	"- The system prompt's `<skills>` list is your playbook. Read the relevant `SKILL.md` file(s) with `read` before specialist work and follow their checklists.",
 	"- You have the full harness toolset: `read`, `grep`, `find`, `ls`, `bash`, `edit`, `write`, `codemode`, `tool_search`, extension tools (`agsot_blackops`, `agsot_crypto`, `agsot_evidence`), and configured MCP servers/plugins.",
-	"- Use `tool_search` to discover available plugin/MCP/extension tools, and `codemode` to call MCP-exposed tools (filesystem, sqlite, playwright, context7, fetch, time, duckduckgo-search, hexstrike) when they are not directly listed. `memory` and `sequential-thinking` MCP are direct tools when available.",
+	"- MCP servers are scoped to your platoon to keep dispatches light: tactical-planner gets memory/sequential-thinking; scout gets fetch/duckduckgo-search/time; specops gets fetch/context7/playwright/time; blackops gets hexstrike/sqlite/filesystem; oversight gets filesystem/sqlite; citadel gets filesystem; custom servers stay available. Use `tool_search`/`codemode` for whatever MCP tools are available.",
 	"- Prefer the specialized tool or skill over hand-rolled shell where it fits; capture evidence with `agsot_evidence`/`agsot_crypto` when useful.",
 	"- Finish the task end-to-end and return the complete, evidence-backed report — do not stop at a summary stub.",
 ].join("\n");
+
+function createThrottledEmitter(emit: () => void, intervalMs = UPDATE_THROTTLE_MS) {
+	let last = 0;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const run = () => {
+		timer = undefined;
+		last = Date.now();
+		emit();
+	};
+	return {
+		emit() {
+			const wait = intervalMs - (Date.now() - last);
+			if (wait <= 0) {
+				if (timer) clearTimeout(timer);
+				timer = undefined;
+				run();
+				return;
+			}
+			if (!timer) timer = setTimeout(run, wait);
+		},
+		flush() {
+			if (timer) clearTimeout(timer);
+			timer = undefined;
+			run();
+		},
+		cancel() {
+			if (timer) clearTimeout(timer);
+			timer = undefined;
+		},
+	};
+}
+
+function createChildAgentDir(agentName: string): { dir: string; cleanup: () => void } {
+	const baseDir = getAgentDir();
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agsot-platoon-agent-"));
+	try {
+		for (const entry of fs.readdirSync(baseDir, { withFileTypes: true })) {
+			if (entry.name === "mcp.json" || entry.name === "sessions") continue;
+			try {
+				fs.symlinkSync(
+					path.join(baseDir, entry.name),
+					path.join(dir, entry.name),
+					entry.isDirectory() ? "dir" : "file",
+				);
+			} catch {
+				/* ignore entries that cannot be linked */
+			}
+		}
+		const mcpPath = path.join(baseDir, "mcp.json");
+		if (fs.existsSync(mcpPath)) {
+			try {
+				const baseConfig = JSON.parse(fs.readFileSync(mcpPath, "utf8"));
+				const childConfig = buildChildMcpConfig(baseConfig, agentName);
+				if (
+					childConfig &&
+					Object.keys((childConfig as { mcpServers?: Record<string, unknown> }).mcpServers ?? {}).length > 0
+				) {
+					fs.writeFileSync(path.join(dir, "mcp.json"), `${JSON.stringify(childConfig, null, 2)}\n`, {
+						mode: 0o600,
+					});
+				}
+			} catch {
+				/* invalid mcp.json: child starts without MCP servers */
+			}
+		}
+	} catch (error) {
+		fs.rmSync(dir, { recursive: true, force: true });
+		throw error;
+	}
+	return { dir, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+}
 
 function formatTokens(count: number): string {
 	if (count < 1000) return count.toString();
@@ -405,6 +478,7 @@ async function runSingleAgent(
 
 	let tmpPromptDir: string | null = null;
 	let tmpPromptPath: string | null = null;
+	let cleanupAgentDir: (() => void) | null = null;
 	const currentResult: SingleResult = {
 		agent: agentName,
 		agentSource: agent.source,
@@ -418,12 +492,14 @@ async function runSingleAgent(
 		step,
 	};
 
-	const emitUpdate = () => {
+	const rawEmitUpdate = () => {
 		onUpdate?.({
 			content: [{ type: "text", text: getFinalOutput(currentResult.messages) || "(running...)" }],
 			details: makeDetails([currentResult]),
 		});
 	};
+	const updateEmitter = createThrottledEmitter(rawEmitUpdate);
+	const emitUpdate = () => updateEmitter.emit();
 
 	try {
 		if (agent.systemPrompt.trim()) {
@@ -442,6 +518,9 @@ async function runSingleAgent(
 			return currentResult;
 		}
 
+		const childAgent = createChildAgentDir(agent.name);
+		cleanupAgentDir = childAgent.cleanup;
+		args.push("--agent-dir", childAgent.dir);
 		args.push(`Task: ${task}`);
 		emitUpdate();
 		let wasAborted = false;
@@ -570,8 +649,17 @@ async function runSingleAgent(
 		} else {
 			currentResult.status = "completed";
 		}
+		updateEmitter.flush();
 		return currentResult;
 	} finally {
+		updateEmitter.cancel();
+		if (cleanupAgentDir) {
+			try {
+				cleanupAgentDir();
+			} catch {
+				/* ignore */
+			}
+		}
 		if (tmpPromptPath) {
 			try {
 				fs.unlinkSync(tmpPromptPath);
@@ -632,7 +720,7 @@ export default function (pi: ExtensionAPI) {
 		description: [
 			"Isolated-session runner for AGSOT platoon agents (tactical-planner, scout, specops, blackops, oversight, citadel). The platoon is the unit; subagent is only the runner tool.",
 			"On operational turns call agsot_platoons first, then dispatch ALL SIX platoons here (parallel mode is fastest); the runtime blocks this tool until the registry is consulted and blocks operational tools until all six platoon dispatches succeed. On non-operational turns platoons are optional.",
-			"Each child inherits the full tool, skill, MCP, and plugin set; give it its slice of the operation and require a complete evidence-backed report.",
+			"Each child gets full core tools, skills, extension tools, and plugins, plus only the MCP servers scoped to its platoon role (custom MCP servers stay available); give it its slice of the operation and require a complete evidence-backed report.",
 			"Modes: single (agent + task), parallel (tasks array), chain (sequential with {previous} placeholder).",
 			`Default agent scope is "user" (from ${path.join(getAgentDir(), "agents")}).`,
 			`To enable project-local agents in ${CONFIG_DIR_NAME}/agents, set agentScope: "both" (or "project").`,
@@ -969,6 +1057,44 @@ export default function (pi: ExtensionAPI) {
 				if (isFailedResult(child)) return theme.fg("error", "✗");
 				return theme.fg("success", "✓");
 			};
+
+			const active = details.results.some((r) => r.status === "pending" || r.status === "running");
+			if (active) {
+				const container = new Container();
+				const done =
+					details.results.length -
+					details.results.filter((r) => r.status === "pending" || r.status === "running").length;
+				const modeLabel =
+					details.mode === "chain"
+						? "Platoon chain"
+						: details.mode === "parallel"
+							? "Platoon parallel dispatch"
+							: (details.results[0]?.agent ?? "Platoon");
+				container.addChild(
+					new Text(
+						`${theme.fg("toolTitle", theme.bold(modeLabel))} ${theme.fg("muted", `[${done}/${details.results.length} done]`)}`,
+						0,
+						0,
+					),
+				);
+				for (const r of details.results) {
+					const toolCount = getDisplayItems(r.messages).filter((item) => item.type === "toolCall").length;
+					const label = details.mode === "chain" && r.step ? `Step ${r.step}: ${r.agent}` : r.agent;
+					const status =
+						r.status === "pending" || r.status === "running"
+							? theme.fg("warning", `[${r.status}]`)
+							: theme.fg("muted", `[${r.status}]`);
+					const tools =
+						toolCount > 0 ? theme.fg("muted", ` · ${toolCount} tool call${toolCount === 1 ? "" : "s"}`) : "";
+					container.addChild(
+						new Text(`${resultIcon(r)} ${theme.fg("accent", label)} ${status}${tools}`, 0, 0),
+					);
+				}
+				if (!expanded) {
+					container.addChild(new Text(theme.fg("muted", "(Ctrl+O for task and tool details)"), 0, 0));
+				}
+				return container;
+			}
 
 			if (details.mode === "single" && details.results.length === 1) {
 				const r = details.results[0];

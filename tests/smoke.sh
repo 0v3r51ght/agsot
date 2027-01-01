@@ -12,7 +12,7 @@ bad() { printf "  \033[31mFAIL\033[0m %s\n" "$*"; fail=$((fail+1)); }
 check() { if eval "$2" >/dev/null 2>&1; then ok "$1"; else bad "$1"; fi; }
 
 echo "AGSOT SMOKE TESTS"
-check "VERSION is 1.3.4" "[ \"\$(cat '$ROOT/VERSION')\" = 1.3.4 ]"
+check "VERSION is 1.3.5" "[ \"\$(cat '$ROOT/VERSION')\" = 1.3.5 ]"
 check "package version matches VERSION" "python3 -c 'import json,sys;assert json.load(open(sys.argv[1]))[\"version\"]==open(sys.argv[2]).read().strip()' '$ROOT/package.json' '$ROOT/VERSION'"
 check "installer syntax" "bash -n '$ROOT/install.sh'"
 for f in "$ROOT"/bin/agsot*; do
@@ -77,6 +77,13 @@ check "README documents runtime platoon gate" "grep -qi 'runtime gate' '$ROOT/RE
 check "updater refreshes AGENTS.md prompt" "grep -q 'src/config/AGENTS.md\" \"\$AGSOT_HOME/agent/AGENTS.md' '$ROOT/install.sh'"
 check "HexStrike log rotation" "grep -q 'rotate_log' '$ROOT/bin/agsot-hexstrike'"
 check "updater uses atomic installer source swap" "! grep -q 'cp -a.*src' '$ROOT/bin/agsot-update' && grep -q 'install.sh' '$ROOT/bin/agsot-update'"
+check "auto-compaction extension present" "grep -q 'COMPACT_THRESHOLD_PERCENT = 85' '$ROOT/config/extensions/agsot-compaction.ts' && grep -q 'ctx.compact' '$ROOT/config/extensions/agsot-compaction.ts' && grep -q 'getContextUsage' '$ROOT/config/extensions/agsot-compaction.ts'"
+check "compaction model overrides configured" "python3 -c 'import json; c=json.load(open(\"$ROOT/config/settings.json\"))[\"compaction\"]; assert c[\"enabled\"] is True and c[\"reserveTokens\"]==32768 and c[\"keepRecentTokens\"]==30000 and len(c[\"modelOverrides\"])==16; assert c[\"modelOverrides\"][\"agnes/agnes-2.5-flash\"][\"reserveTokens\"]==131072; assert all(v[\"reserveTokens\"]==262144 for k,v in c[\"modelOverrides\"].items() if k.startswith(\"refuseless/\"))'"
+check "platoon MCP profiles and concurrency cap" "grep -q 'MAX_CONCURRENCY = 2' '$ROOT/config/extensions/agsot-subagent/index.ts' && grep -q 'PLATOON_MCP_PROFILES' '$ROOT/config/extensions/agsot-subagent/mcp-profiles.ts' && grep -q 'buildChildMcpConfig' '$ROOT/config/extensions/agsot-subagent/index.ts' && grep -q 'agsot-platoon-agent-' '$ROOT/config/extensions/agsot-subagent/index.ts' && grep -q -- '--agent-dir' '$ROOT/config/extensions/agsot-subagent/index.ts'"
+check "subagent updates throttled and compact while running" "grep -q 'UPDATE_THROTTLE_MS = 250' '$ROOT/config/extensions/agsot-subagent/index.ts' && grep -q 'createThrottledEmitter' '$ROOT/config/extensions/agsot-subagent/index.ts' && grep -q 'Platoon parallel dispatch' '$ROOT/config/extensions/agsot-subagent/index.ts'"
+check "guard uses model-assisted triage with rules fallback" "grep -q 'classifyOperationalWithModel' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'shouldUseModelTriage' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'parseTriageAnswer' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'AGSOT_PLATOON_TRIAGE' '$ROOT/config/extensions/agsot-platoon-guard.ts' && grep -q 'isOperationalPrompt' '$ROOT/config/extensions/agsot-platoon-guard.ts'"
+check "updater merges managed compaction settings" "grep -q 'compaction' '$ROOT/install.sh' && grep -q 'os.replace' '$ROOT/install.sh' && grep -q 'modelOverrides' '$ROOT/config/settings.json'"
+check "docs cover SSH-safe rendering and auto-compaction" "grep -q 'throttled' '$ROOT/README.md' && grep -q 'Auto-compaction' '$ROOT/docs/ARCHITECTURE.md' && grep -q '9 extensions' '$ROOT/docs/TESTING.md'"
 
 echo
 echo "Result: $pass passed, $fail failed"

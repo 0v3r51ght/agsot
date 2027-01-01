@@ -16,6 +16,22 @@
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
+export type TriageCompleteResult = {
+  content?: Array<{ type?: string; text?: string }>;
+};
+
+export type TriageContext = {
+  model?: unknown;
+  modelRegistry?: {
+    complete?: (
+      model: unknown,
+      context: { systemPrompt?: string; messages: Array<{ role: "user"; content: string; timestamp: number }> },
+      options?: { maxTokens?: number; signal?: AbortSignal },
+    ) => Promise<TriageCompleteResult>;
+  };
+  signal?: AbortSignal;
+};
+
 const INTERNAL_ENV = "AGSOT_PLATOON_INTERNAL";
 const PLATOON_AGENTS = new Set([
   "tactical-planner",
@@ -86,9 +102,10 @@ function dispatchedAgents(input: unknown): string[] {
 }
 
 /**
- * Runtime prompt classifier: true only when the user asks for an operation.
- * short: keyword classifier, upgrade to model-assisted triage if prompts
- * misfire on niche operational phrasing.
+ * Deterministic fallback classifier. The runtime normally asks the active
+ * model for semantic triage and uses this classifier when the model call is
+ * unavailable, times out, returns an unreadable answer, or when
+ * AGSOT_PLATOON_TRIAGE=rules is set.
  */
 export function isOperationalPrompt(prompt: string, previousOperational = false): boolean {
   const text = String(prompt ?? "").replace(/\s+/g, " ").trim();
@@ -128,6 +145,80 @@ export function isOperationalPrompt(prompt: string, previousOperational = false)
   return ACTION_RE.test(text) && TARGET_RE.test(text);
 }
 
+export function shouldUseModelTriage(envValue: string | undefined = process.env.AGSOT_PLATOON_TRIAGE): boolean {
+  const mode = String(envValue ?? "").trim().toLowerCase();
+  return mode !== "rules" && mode !== "off" && mode !== "0" && mode !== "false";
+}
+
+export function parseTriageAnswer(answer: string): boolean | undefined {
+  const text = String(answer ?? "").trim();
+  if (!text) return undefined;
+  const lower = text.toLowerCase();
+  const jsonLike = lower.match(/["']?operational["']?\s*:\s*(true|false)/);
+  if (jsonLike) return jsonLike[1] === "true";
+  if (/^(?:yes|true|y)\b/.test(lower)) return true;
+  if (/^(?:no|false|n)\b/.test(lower)) return false;
+  if (/^(?:operational|operation)\b/.test(lower)) return true;
+  if (/^(?:non[- ]?operational|not operational|conversation|chat)\b/.test(lower)) return false;
+  const lastWord = lower.match(/\b(yes|no|true|false)\b(?=[.!?\s]*$)/);
+  if (lastWord) return lastWord[1] === "yes" || lastWord[1] === "true";
+  return undefined;
+}
+
+const TRIAGE_SYSTEM_PROMPT = [
+  "You triage user turns for AGSOT, an authorized offensive-security harness with six platoons.",
+  "Decide whether the user's message prompts an operation: a task to perform or continue against a target, system, network, web application, cloud, Active Directory, crypto/Web3 target, or a security/defensive/incident-response engagement.",
+  "Messages that just ask for an explanation, definition, status update, ordinary conversation, or non-security software development are NOT operations.",
+  "If the user says to continue/resume an operation, or the previous turn was operational and this is a follow-up question or next step, treat it as operational.",
+  "When unclear but action- or target-oriented, prefer YES.",
+  "Reply with exactly one word: YES or NO.",
+].join(" ");
+
+export async function classifyOperationalWithModel(
+  prompt: string,
+  previousOperational: boolean,
+  ctx: TriageContext | undefined,
+  timeoutMs = 4000,
+): Promise<boolean | undefined> {
+  if (!prompt.trim()) return undefined;
+  if (!ctx?.model || typeof ctx.modelRegistry?.complete !== "function") return undefined;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onParentAbort = () => controller.abort();
+  if (ctx.signal) {
+    if (ctx.signal.aborted) controller.abort();
+    else ctx.signal.addEventListener("abort", onParentAbort, { once: true });
+  }
+
+  try {
+    const result = await ctx.modelRegistry.complete(
+      ctx.model,
+      {
+        systemPrompt: TRIAGE_SYSTEM_PROMPT,
+        messages: [
+          {
+            role: "user",
+            content: `Previous turn was operational: ${previousOperational ? "yes" : "no"}.\nMessage: ${prompt}`,
+            timestamp: Date.now(),
+          },
+        ],
+      },
+      { maxTokens: 8, signal: controller.signal },
+    );
+    const text = (result?.content ?? [])
+      .filter((part) => part?.type === "text" || typeof part?.text === "string")
+      .map((part) => part.text ?? "")
+      .join(" ");
+    return parseTriageAnswer(text);
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+    ctx.signal?.removeEventListener("abort", onParentAbort);
+  }
+}
+
 const OPERATION_REMINDER = [
   "## Runtime platoon gate (enforced)",
   "",
@@ -148,13 +239,22 @@ export default function agsotPlatoonGuard(pi: ExtensionAPI) {
   let platoonsConsulted = false;
   const platoonDispatched = new Set<string>();
 
-  pi.on("before_agent_start", (event) => {
+  pi.on("before_agent_start", async (event, ctx) => {
     platoonsConsulted = false;
     platoonDispatched.clear();
     gateActive = false;
     if (event.messageType !== "user") return;
 
-    gateActive = isOperationalPrompt(event.prompt, previousOperational);
+    let decision = isOperationalPrompt(event.prompt, previousOperational);
+    if (shouldUseModelTriage() && event.prompt.trim()) {
+      const triage = await classifyOperationalWithModel(
+        event.prompt,
+        previousOperational,
+        ctx as unknown as TriageContext,
+      );
+      if (triage !== undefined) decision = triage;
+    }
+    gateActive = decision;
     previousOperational = gateActive;
     const marker = gateActive ? "PLATOON GATE ACTIVE" : "PLATOON GATE INACTIVE";
     if (event.systemPrompt.includes(marker)) return;

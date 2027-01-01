@@ -19,6 +19,7 @@ work benefits from isolated context, and audits the result before reporting.
 +-----------------------------------------------------------+
 | Tools and integrations                                    |
 | subagent runner | evidence | crypto | platoons + gate   | 10 MCP servers |
+| compaction + triage gate |
 +-----------------------------------------------------------+
 | Runtime                                                   |
 | config, sessions, model catalog, provider auth            |
@@ -38,8 +39,10 @@ the routing units. `subagent` is only the isolated-session runner that executes
 a platoon's agent; the two terms are not interchangeable.
 
 `config/extensions/agsot-platoon-guard.ts` enforces the workflow at runtime.
-On each user turn, `before_agent_start` classifies the prompt with
-`isOperationalPrompt`. On an operational turn it resets routing state, appends
+On each user turn, the async `before_agent_start` handler classifies the prompt
+with model-assisted triage (`ctx.modelRegistry.complete`, 4s timeout) and falls
+back to the deterministic `isOperationalPrompt` classifier on error, timeout,
+missing model/auth, or when `AGSOT_PLATOON_TRIAGE=rules` is set. On an operational turn it resets routing state, appends
 an active-gate reminder to the system prompt, blocks `subagent` in `tool_call`
 until `agsot_platoons` succeeds, and blocks `bash`, `powershell`, `edit`,
 `write`, `codemode`, BlackOps, and MCP tools until **all six** platoon agents
@@ -56,18 +59,29 @@ switches to a non-operational task.
 The `subagent` tool spawns an isolated child session for a platoon agent. It supports:
 
 - `single`: one agent and one task.
-- `parallel`: up to eight tasks, four at a time.
+- `parallel`: up to eight tasks, two at a time (bounding child process and MCP load).
 - `chain`: sequential tasks with `{previous}` interpolation.
 
 Child sessions inherit the active model and thinking level unless the agent
-definition overrides them. Platoon agent definitions no longer restrict tools
-with a `tools:` frontmatter allowlist: children inherit the full configured
-tool, skill, MCP, and plugin set. The runner appends capability guidance to
+definition overrides them. Platoon agent definitions no longer restrict tools with a `tools:` frontmatter
+allowlist: children inherit the full core toolset, skills, extension tools, and
+plugins, plus a role-scoped MCP profile (`memory` + `sequential-thinking` for
+Tactical; `fetch`, `duckduckgo-search`, and `time` for Scout; `fetch`,
+`context7`, `playwright`, and `time` for SpecOps; `hexstrike`, `sqlite`, and
+`filesystem` for BlackOps; `filesystem` + `sqlite` for Oversight; `filesystem`
+for Citadel; custom servers are kept for every platoon). Each child runs with a
+temporary agent directory passed via `--agent-dir`: the main agent directory
+is symlinked except `mcp.json` and `sessions`, a filtered `mcp.json` is written
+for the role, and the directory is removed after exit. At most two children
+run concurrently (`MAX_CONCURRENCY = 2`), keeping MCP process count bounded. The runner appends capability guidance to
 each child system prompt (read relevant `SKILL.md` files, use extension tools,
 `tool_search`/`codemode`, MCP servers, and return a complete evidence-backed
-report). Results return to the commander with usage and error details; the
-collapsed UI view renders each platoon's complete final output rather than a
-three-line preview, with task and tool-call detail behind `Ctrl+O`. The spawned
+report). Results return to the commander with usage and error details. Live
+`onUpdate` emissions are throttled to 250ms; while any platoon is pending or
+running the collapsed UI renders compact progress lines (one per platoon with
+status and tool-call count) rather than full Markdown, so SSH sessions stay
+responsive. Once all results complete, the full Markdown reports render once
+in the collapsed view, with task and tool-call detail behind `Ctrl+O`. The spawned
 child receives `AGSOT_PLATOON_INTERNAL=1`, which bypasses the commander gate so
 the platoon can use its own tools without re-routing inside the child session.
 
@@ -77,6 +91,18 @@ the platoon can use its own tools without re-routing inside the child session.
 `findings.md`, `timeline.md`, `hosts.csv`, and raw logs. Critical artifacts are
 hashed. Oversight checks every claim against an artifact before the final
 report.
+
+## Auto-compaction
+
+Runtime compaction is enabled in `config/settings.json` with a global reserve
+of 32768 tokens and per-model `compaction.modelOverrides` for all 16 configured
+models (agnes reserve 131072; 15 refuseless models reserve 262144; keepRecent
+30000 each). These trigger compaction around 75% of the declared context
+window instead of the default 504k/1.03M thresholds. `config/extensions/agsot-compaction.ts`
+adds an `agent_end` safety net at 85% context usage via `ctx.getContextUsage()`
+and `ctx.compact()`, covering dynamically discovered models. `agsot update`
+merges the managed `compaction` block into an existing `agent/settings.json`,
+preserving user settings.
 
 ## Configuration
 
@@ -89,7 +115,7 @@ report.
 | `~/.agsot/agent/AGENTS.md` | Operating posture and orchestration loop |
 | `~/.agsot/agent/agents/` | Six platoon agents |
 | `~/.agsot/agent/skills/` | 36 skills |
-| `~/.agsot/agent/extensions/` | Branding, commands, tools, platoon gate |
+| `~/.agsot/agent/extensions/` | Branding, commands, tools, platoon gate, compaction, model triage |
 | `~/.agsot/agent/sessions/` | Session transcripts |
 | `~/.agsot/state/checkpoints/` | Last-good and pre-repair checkpoints |
 

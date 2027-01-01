@@ -1,6 +1,40 @@
-# Changelog
+## [1.3.5] - 2027-01-01 — SSH Stability, Semantic Routing, and Auto-Compaction
 
-All notable changes to A.G.S.O.T are documented here.
+### Fixed
+
+- SSH and terminal freezes during full six-platoon dispatches. Every child
+  session used to start all 10 MCP servers; with four concurrent children that
+  could mean 40 MCP/Chromium/Python/HexStrike processes. Each child now runs in
+  a temporary agent directory via `--agent-dir` with a role-scoped MCP profile
+  (custom servers kept), and concurrency is capped at two (`MAX_CONCURRENCY = 2`).
+- Subagent TUI updates flooded SSH by re-rendering full Markdown on every
+  message event. Updates are now throttled to 250ms. While any platoon is
+  pending or running, the view renders compact one-line-per-platoon progress
+  (status plus tool-call count); once all complete, each full final report is
+  rendered in the collapsed view, with task/tool detail behind `Ctrl+O`.
+- Operation routing now uses async model-assisted triage through
+  `ctx.modelRegistry.complete` (4s timeout), with the deterministic keyword
+  classifier as fallback. `AGSOT_PLATOON_TRIAGE=rules` forces rules-only mode.
+- Chats now auto-compact at practical thresholds. `compaction.modelOverrides`
+  sets reserves for all 16 configured models (Agnes 131072, Refuseless 262144)
+  with `keepRecentTokens` 30000 and a global reserve of 32768, so compaction
+  triggers around 75% instead of never. A new `agsot-compaction.ts` extension
+  triggers `ctx.compact()` at 85% usage as a fallback for dynamic models, and
+  `agsot update` merges the managed compaction settings into existing
+  `agent/settings.json` while preserving other user settings.
+
+### Changed
+
+- `AGENTS.md`, platoon registry, tool descriptions, README, architecture, and
+  testing docs cover the model triage, role-scoped MCP profiles, SSH-friendly
+  rendering, and auto-compaction behavior.
+
+### Tests
+
+- `runtime-platoons.test.mjs` now tests model triage parsing/timeouts/fallback,
+  a mock-provider triage request, MCP profile filtering, compaction thresholds,
+  the all-six platoon flow, child `--agent-dir` tool inheritance, and gate
+  bypass. Smoke and runtime suites updated for v1.3.5.
 
 ## [1.3.4] - 2027-01-01 — Reliable Platoon Routing and Full Capability Use
 
