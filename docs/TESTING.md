@@ -50,8 +50,13 @@ local mock OpenAI-compatible server and verifies:
 - dispatching all six platoons (one single, then five in parallel) returns all
   six complete reports and unlocks main-session `bash`;
 - every child platoon executes its own `bash` through the internal-process
-  bypass, inherits full tools (`codemode`, `tool_search`, extension tools)
-  despite no `tools:` whitelist, and receives the capability guidance prompt;
+  bypass, inherits `bash`, `codemode`, `tool_search`, and extension tools,
+  does not receive `subagent` or `agsot_platoons` (excluded via
+  `--exclude-tools`), gets a platoon-specific `AGSOT Platoon Operator`
+  `AGENTS.md` instead of the commander prompt, and receives the capability
+  guidance prompt;
+- the smoke suite checks the runtime lazy MCP patch markers
+  (`AGSOT_LAZY_MCP_V1`, `agsot-lazy-mcp=1`) and child-isolation assertions;
 - model-assisted triage parsing, timeout fallback, and a mock YES/NO triage request;
 - MCP profile builder filtering, custom-server retention, and compaction threshold helpers.
 

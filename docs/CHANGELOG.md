@@ -1,3 +1,30 @@
+## [1.3.6] - 2027-01-02 — Stutter Fix, Isolated Platoons, and Lazy MCP
+
+### Fixed
+
+- Platoon children no longer load the commander `AGENTS.md` or keep the
+  `subagent`/`agsot_platoons` tools: each child gets a minimal
+  `# A.G.S.O.T Platoon Operator` prompt in its temporary agent directory and
+  is launched with `--exclude-tools subagent,agsot_platoons`. This stops
+  recursive platoon spawning.
+- A module-level semaphore now caps active platoon child processes at two
+  across all subagent tool calls, not just within one parallel dispatch.
+- Main-session MCP startup is lazy: the runtime patch (`AGSOT_LAZY_MCP_V1`,
+  marker `agsot-lazy-mcp=1`) starts only direct-tool servers (memory and
+  sequential-thinking) at session start and starts codemode servers on demand
+  when `codemode`, `tool_search`, resources, or a direct MCP tool needs them.
+  This removes the ten-server startup storm on the desktop host.
+- Subagent TUI updates are throttled to 500 ms and skipped unless the platoon
+  status or tool-call count changed; running views stay compact and full final
+  reports still render once complete.
+
+### Tests
+
+- Runtime tests assert isolated child tools (no `subagent`/`agsot_platoons`),
+  platoon-operator `AGENTS.md`, and capability guidance.
+- Smoke tests verify child isolation, global concurrency, the 500 ms
+  change-only emitter, and lazy MCP runtime patch markers.
+
 ## [1.3.5] - 2027-01-01 — SSH Stability, Semantic Routing, and Auto-Compaction
 
 ### Fixed

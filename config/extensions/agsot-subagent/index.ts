@@ -38,9 +38,10 @@ import { buildChildMcpConfig } from "./mcp-profiles.ts";
 
 const MAX_PARALLEL_TASKS = 8;
 const MAX_CONCURRENCY = 2;
+const MAX_ACTIVE_CHILDREN = 2;
 const PER_TASK_OUTPUT_CAP = 50 * 1024;
 const TRUNCATION_NOTICE_RESERVE = 256;
-const UPDATE_THROTTLE_MS = 250;
+const UPDATE_THROTTLE_MS = 500;
 const PLATOON_CAPABILITY_GUIDANCE = [
 	"## Platoon capabilities (use them)",
 	"",
@@ -50,6 +51,50 @@ const PLATOON_CAPABILITY_GUIDANCE = [
 	"- Prefer the specialized tool or skill over hand-rolled shell where it fits; capture evidence with `agsot_evidence`/`agsot_crypto` when useful.",
 	"- Finish the task end-to-end and return the complete, evidence-backed report — do not stop at a summary stub.",
 ].join("\n");
+
+const PARENT_CONTEXT_FILES = new Set(["AGENTS.md", "AGENTS.MD", "AGENTS.override.md", "CLAUDE.md", "CLAUDE.MD"]);
+const CHILD_AGENTS_MD = `# A.G.S.O.T Platoon Operator
+
+You are an A.G.S.O.T platoon operator executing one assigned slice of an operation directly with your tools and skills. Do not call \`agsot_platoons\` and do not dispatch other platoons with \`subagent\`. Read the relevant \`SKILL.md\` files from the system prompt's \`<skills>\` list, use your specialist tools and MCP profile, capture evidence, and return the complete evidence-backed report.
+`;
+
+let activeChildren = 0;
+const childSlotWaiters: Array<() => void> = [];
+
+function acquireChildSlot(signal?: AbortSignal): Promise<() => void> {
+	return new Promise((resolve, reject) => {
+		const grant = () => {
+			activeChildren++;
+			let released = false;
+			resolve(() => {
+				if (released) return;
+				released = true;
+				activeChildren--;
+				const next = childSlotWaiters.shift();
+				if (next) next();
+			});
+		};
+		if (activeChildren < MAX_ACTIVE_CHILDREN) {
+			grant();
+			return;
+		}
+		if (signal?.aborted) {
+			reject(new Error("Subagent was aborted while waiting for a child slot"));
+			return;
+		}
+		const onAbort = () => {
+			const index = childSlotWaiters.indexOf(wake);
+			if (index >= 0) childSlotWaiters.splice(index, 1);
+			reject(new Error("Subagent was aborted while waiting for a child slot"));
+		};
+		const wake = () => {
+			if (signal) signal.removeEventListener("abort", onAbort);
+			grant();
+		};
+		childSlotWaiters.push(wake);
+		if (signal) signal.addEventListener("abort", onAbort, { once: true });
+	});
+}
 
 function createThrottledEmitter(emit: () => void, intervalMs = UPDATE_THROTTLE_MS) {
 	let last = 0;
@@ -87,7 +132,7 @@ function createChildAgentDir(agentName: string): { dir: string; cleanup: () => v
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "agsot-platoon-agent-"));
 	try {
 		for (const entry of fs.readdirSync(baseDir, { withFileTypes: true })) {
-			if (entry.name === "mcp.json" || entry.name === "sessions") continue;
+			if (entry.name === "mcp.json" || entry.name === "sessions" || PARENT_CONTEXT_FILES.has(entry.name)) continue;
 			try {
 				fs.symlinkSync(
 					path.join(baseDir, entry.name),
@@ -115,6 +160,11 @@ function createChildAgentDir(agentName: string): { dir: string; cleanup: () => v
 				/* invalid mcp.json: child starts without MCP servers */
 			}
 		}
+	try {
+		fs.writeFileSync(path.join(dir, "AGENTS.md"), CHILD_AGENTS_MD, { mode: 0o600 });
+	} catch {
+		/* ignore */
+	}
 	} catch (error) {
 		fs.rmSync(dir, { recursive: true, force: true });
 		throw error;
@@ -479,6 +529,7 @@ async function runSingleAgent(
 	let tmpPromptDir: string | null = null;
 	let tmpPromptPath: string | null = null;
 	let cleanupAgentDir: (() => void) | null = null;
+	let releaseChildSlot: (() => void) | null = null;
 	const currentResult: SingleResult = {
 		agent: agentName,
 		agentSource: agent.source,
@@ -492,7 +543,18 @@ async function runSingleAgent(
 		step,
 	};
 
+	let lastEmitSignature = "";
 	const rawEmitUpdate = () => {
+		const toolCallCount = currentResult.messages.reduce(
+			(count, message) =>
+				message.role === "assistant"
+					? count + message.content.filter((part) => part.type === "toolCall").length
+					: count,
+			0,
+		);
+		const signature = `${currentResult.status}:${toolCallCount}`;
+		if (signature === lastEmitSignature) return;
+		lastEmitSignature = signature;
 		onUpdate?.({
 			content: [{ type: "text", text: getFinalOutput(currentResult.messages) || "(running...)" }],
 			details: makeDetails([currentResult]),
@@ -518,11 +580,27 @@ async function runSingleAgent(
 			return currentResult;
 		}
 
+		try {
+			releaseChildSlot = await acquireChildSlot(signal);
+		} catch {
+			currentResult.status = "aborted";
+			currentResult.errorMessage = "Subagent was aborted while waiting for a child slot";
+			updateEmitter.flush();
+			return currentResult;
+		}
+		if (signal?.aborted) {
+			currentResult.status = "aborted";
+			currentResult.errorMessage = "Subagent was aborted before starting";
+			updateEmitter.flush();
+			return currentResult;
+		}
+
 		const childAgent = createChildAgentDir(agent.name);
 		cleanupAgentDir = childAgent.cleanup;
 		args.push("--agent-dir", childAgent.dir);
+		args.push("--exclude-tools", "subagent,agsot_platoons");
 		args.push(`Task: ${task}`);
-		emitUpdate();
+		updateEmitter.flush();
 		let wasAborted = false;
 		const outcome = await new Promise<ProcessOutcome>((resolve) => {
 			const invocation = getPiInvocation(args);
@@ -653,6 +731,10 @@ async function runSingleAgent(
 		return currentResult;
 	} finally {
 		updateEmitter.cancel();
+		if (releaseChildSlot) {
+			releaseChildSlot();
+			releaseChildSlot = null;
+		}
 		if (cleanupAgentDir) {
 			try {
 				cleanupAgentDir();

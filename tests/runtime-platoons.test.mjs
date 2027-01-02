@@ -516,9 +516,14 @@ try {
     assert.ok(child.bashResult?.includes("CHILD-BASH-OK"), `${agent} child must bypass the main-session gate`);
   }
   const scoutChild = records.get("full-flow:child:scout");
-  for (const tool of ["bash", "codemode", "tool_search", "agsot_platoons", "subagent"]) {
+  for (const tool of ["bash", "codemode", "tool_search"]) {
     assert.ok(scoutChild.toolNames?.includes(tool), `scout child missing inherited tool ${tool}: ${scoutChild.toolNames?.join(", ")}`);
   }
+  for (const tool of ["subagent", "agsot_platoons"]) {
+    assert.ok(!scoutChild.toolNames?.includes(tool), `scout child must not have recursive tool ${tool}: ${scoutChild.toolNames?.join(", ")}`);
+  }
+  assert.ok(scoutChild.system?.includes("Platoon Operator"), "scout child missing platoon operator AGENTS.md");
+  assert.ok(!scoutChild.system?.includes("central command intelligence"), "scout child loaded commander instructions");
   assert.ok(scoutChild.system?.includes("Platoon capabilities (use them)"), "scout child missing capability guidance");
   assert.ok(fullRecords.allPlatoonsResult?.includes("REPORT-citadel CHILD-BASH-CONFIRMED"), "parallel dispatch did not return all remaining platoon reports");
   assert.ok(fullRecords.bashResult?.includes("PLATOON-GATE-BASH-OK"), "bash must be allowed after all six platoons succeed");

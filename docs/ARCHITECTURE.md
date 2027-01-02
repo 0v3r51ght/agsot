@@ -59,25 +59,15 @@ switches to a non-operational task.
 The `subagent` tool spawns an isolated child session for a platoon agent. It supports:
 
 - `single`: one agent and one task.
-- `parallel`: up to eight tasks, two at a time (bounding child process and MCP load).
+- `parallel`: up to eight tasks, two at a time (bounding child process and MCP load). A module-level `MAX_ACTIVE_CHILDREN = 2` semaphore also caps active children across separate subagent calls.
 - `chain`: sequential tasks with `{previous}` interpolation.
 
 Child sessions inherit the active model and thinking level unless the agent
-definition overrides them. Platoon agent definitions no longer restrict tools with a `tools:` frontmatter
-allowlist: children inherit the full core toolset, skills, extension tools, and
-plugins, plus a role-scoped MCP profile (`memory` + `sequential-thinking` for
-Tactical; `fetch`, `duckduckgo-search`, and `time` for Scout; `fetch`,
-`context7`, `playwright`, and `time` for SpecOps; `hexstrike`, `sqlite`, and
-`filesystem` for BlackOps; `filesystem` + `sqlite` for Oversight; `filesystem`
-for Citadel; custom servers are kept for every platoon). Each child runs with a
-temporary agent directory passed via `--agent-dir`: the main agent directory
-is symlinked except `mcp.json` and `sessions`, a filtered `mcp.json` is written
-for the role, and the directory is removed after exit. At most two children
-run concurrently (`MAX_CONCURRENCY = 2`), keeping MCP process count bounded. The runner appends capability guidance to
+definition overrides them. Platoon agent definitions no longer restrict tools with a `tools:` frontmatter allowlist: children inherit the full core toolset, skills, extension tools, and plugins, plus a role-scoped MCP profile (see [MCP servers](#mcp-servers)). Each child runs with a temporary agent directory passed via `--agent-dir`: the main agent directory is symlinked except `mcp.json`, `sessions`, and parent context files (`AGENTS.md`, `AGENTS.override.md`, `AGENTS.MD`, `CLAUDE.md`, `CLAUDE.MD`), a filtered `mcp.json` is written for the role, a child-specific platoon-operator `AGENTS.md` is written to prevent commander recursion, and the directory is removed after exit. Children run with `--exclude-tools subagent,agsot_platoons` so they execute their slice directly. `MAX_CONCURRENCY = 2` bounds a parallel call and the module-level `MAX_ACTIVE_CHILDREN = 2` semaphore bounds active children across all calls. The runner appends capability guidance to
 each child system prompt (read relevant `SKILL.md` files, use extension tools,
 `tool_search`/`codemode`, MCP servers, and return a complete evidence-backed
 report). Results return to the commander with usage and error details. Live
-`onUpdate` emissions are throttled to 250ms; while any platoon is pending or
+`onUpdate` emissions are throttled to 500ms and emitted only when status or tool-call count changes; while any platoon is pending or
 running the collapsed UI renders compact progress lines (one per platoon with
 status and tool-call count) rather than full Markdown, so SSH sessions stay
 responsive. Once all results complete, the full Markdown reports render once
@@ -103,6 +93,20 @@ adds an `agent_end` safety net at 85% context usage via `ctx.getContextUsage()`
 and `ctx.compact()`, covering dynamically discovered models. `agsot update`
 merges the managed `compaction` block into an existing `agent/settings.json`,
 preserving user settings.
+
+## Lazy MCP startup
+
+The runtime patch `scripts/patch-runtime.mjs` includes `AGSOT_LAZY_MCP_V1` so the
+main session no longer boots every configured MCP server at startup. At
+session start only servers with direct tools are connected eagerly (memory and
+sequential-thinking); the codemode servers (filesystem, sqlite, playwright,
+context7, fetch, time, duckduckgo-search, hexstrike) stay stopped until a
+`tool_call` needs them. The `tool_call` hook derives targets from
+`reachesTools`, resource tools, or the direct tool owner, calls
+`startConnection(server)` for any unstarted target, then waits for those
+servers. The runtime marker includes `agsot-lazy-mcp=1`. This avoids starting
+Playwright/Chromium, uvx Python servers, and the HexStrike server until an
+operation actually uses them.
 
 ## Configuration
 

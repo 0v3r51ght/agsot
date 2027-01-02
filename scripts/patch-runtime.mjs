@@ -948,6 +948,64 @@ if (!interactiveModeJs.includes("AGSOT_EMPTY_KEY_DISCONNECT_V1")) {
   write(imFile, interactiveModeJs);
 }
 
+// ---- MCP lazy startup ------------------------------------------------------
+const mcpFile = path.join(dist, "extensions", "mcp", "index.js");
+if (fs.existsSync(mcpFile)) {
+  let mcpIndexJs = read(mcpFile);
+  if (!mcpIndexJs.includes("AGSOT_LAZY_MCP_V1")) {
+    mcpIndexJs = replaceOnce(
+      mcpIndexJs,
+      `            const runtime = new Promise((resolve) => setImmediate(resolve)).then(() => loadMcpRuntime());
+            pending = Promise.all(enabled.map((server) => startConnection(server, runtime)))`,
+      `            const runtime = new Promise((resolve) => setImmediate(resolve)).then(() => loadMcpRuntime());
+            // AGSOT_LAZY_MCP_V1: eager direct-tool servers only; codemode servers start on demand.
+            const eager = enabled.filter((server) => hasDirectTools(server.entry));
+            pending = Promise.all(eager.map((server) => startConnection(server, runtime)))`,
+      "lazy MCP session startup"
+    );
+    mcpIndexJs = replaceOnce(
+      mcpIndexJs,
+      `            const readyServers = servers.filter((server) => isEnabled(server) && server.ready);
+            if (readyServers.length === 0)
+                return;
+            let waiting = [];
+            const reach = tool.reachesTools?.(event.input);
+            if (reach !== undefined) {
+                waiting = readyServers.filter((server) => reachesServer(reach, server.entry.name));
+            }
+            else if (RESOURCE_TOOL_NAMES.has(tool.name)) {
+                waiting = readyServers;
+            }
+            else {
+                const owner = toolOwners.get(event.toolName)?.split("\\0", 1)[0];
+                waiting = readyServers.filter((server) => server.entry.name === owner);
+            }
+            await waitForServers(waiting, ctx.signal);`,
+      `            // AGSOT_LAZY_MCP_V1: start only the servers this tool may reach.
+            const reach = tool.reachesTools?.(event.input);
+            const enabledServers = servers.filter((server) => isEnabled(server));
+            const targets = enabledServers.filter((server) => {
+                if (reach !== undefined)
+                    return reachesServer(reach, server.entry.name);
+                if (RESOURCE_TOOL_NAMES.has(tool.name))
+                    return true;
+                const owner = toolOwners.get(event.toolName)?.split("\\0", 1)[0];
+                return server.entry.name === owner;
+            });
+            for (const server of targets) {
+                if (!server.ready)
+                    startConnection(server);
+            }
+            const waiting = targets.filter((server) => server.ready);
+            if (waiting.length === 0)
+                return;
+            await waitForServers(waiting, ctx.signal);`,
+      "lazy MCP tool_call startup"
+    );
+    write(mcpFile, mcpIndexJs);
+  }
+}
+
 // ---- marker ----------------------------------------------------------------
-write(path.join(home, "runtime", ".agsot-patch"), `agsot-runtime-patch=1.8.0\nagsot-toolcall-guard=1\nagsot-model-billing=1\nagsot-empty-key-disconnect=1\npatched=${new Date().toISOString()}\n`);
-console.log("AGSOT runtime patched: rebrand + 12 commands + /clear + /Stop + /connect + tool-call recovery + FREE/PAID model billing + blank key disconnect");
+write(path.join(home, "runtime", ".agsot-patch"), `agsot-runtime-patch=1.8.0\nagsot-toolcall-guard=1\nagsot-model-billing=1\nagsot-empty-key-disconnect=1\nagsot-lazy-mcp=1\npatched=${new Date().toISOString()}\n`);
+console.log("AGSOT runtime patched: rebrand + 12 commands + /clear + /Stop + /connect + tool-call recovery + FREE/PAID model billing + blank key disconnect + lazy MCP startup");
